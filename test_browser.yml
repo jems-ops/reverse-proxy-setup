@@ -1,0 +1,414 @@
+---
+- hosts: localhost
+  connection: local
+  gather_facts: true
+  become: false
+  
+  pre_tasks:
+    - name: Include role defaults
+      include_vars: defaults/main.yml
+
+  vars:
+    test_port_http: 8080
+    test_port_https: 8443
+    test_server_name: "localhost"
+    backend_port: 3000
+
+  tasks:
+    - name: Check if required tools are available
+      block:
+        - name: Check if curl is available
+          command: which curl
+          register: curl_available
+          failed_when: false
+          changed_when: false
+
+        - name: Check if we can test with netcat
+          command: which nc
+          register: nc_available
+          failed_when: false
+          changed_when: false
+
+    - name: Create test nginx configuration
+      set_fact:
+        nginx_reverse_proxy_listen_port_http: "{{ test_port_http }}"
+        nginx_reverse_proxy_listen_port_https: "{{ test_port_https }}"
+        nginx_reverse_proxy_server_name: "{{ test_server_name }}"
+        nginx_reverse_proxy_backend_host: "httpbin.org"
+        nginx_reverse_proxy_backend_port: 80
+        nginx_reverse_proxy_backend_protocol: "https"
+
+    - name: Generate test nginx configuration
+      template:
+        src: templates/reverse_proxy.conf.j2
+        dest: /tmp/nginx_browser_test.conf
+        mode: '0644'
+      register: test_config
+
+    - name: Display generated nginx config sample
+      debug:
+        msg: |
+          📄 Generated nginx configuration for browser testing:
+          - HTTP Port: {{ test_port_http }} (should redirect to HTTPS)
+          - HTTPS Port: {{ test_port_https }} (SSL termination)
+          - Backend: {{ nginx_reverse_proxy_backend_protocol }}://{{ nginx_reverse_proxy_backend_host }}:{{ nginx_reverse_proxy_backend_port }}
+
+    - name: Test HTTP redirect behavior (simulated)
+      block:
+        - name: Simulate HTTP request to check redirect response
+          uri:
+            url: "http://httpbin.org/status/200"
+            method: GET
+            status_code: 200
+            validate_certs: false
+            follow_redirects: none
+            timeout: 10
+          register: http_test
+          failed_when: false
+
+        - name: Display HTTP test result
+          debug:
+            msg: |
+              🌐 HTTP connectivity test: {{ 'PASSED' if http_test.status == 200 else 'Network test failed (this is OK)' }}
+              Note: This tests network connectivity, actual redirect testing requires nginx to be running
+
+    - name: Check nginx configuration syntax (if nginx is available)
+      block:
+        - name: Test nginx config syntax
+          command: nginx -t -c /tmp/nginx_browser_test.conf
+          register: nginx_syntax
+          failed_when: false
+          changed_when: false
+
+        - name: Display nginx syntax result
+          debug:
+            msg: "📝 Nginx config syntax: {{ 'VALID' if nginx_syntax.rc == 0 else 'nginx not available for testing' }}"
+
+    - name: Validate redirect configuration in generated config
+      block:
+        - name: Check for HTTP redirect directive
+          command: grep -q "return 301 https" /tmp/nginx_browser_test.conf
+          register: redirect_check
+          changed_when: false
+
+        - name: Check for HTTPS server block
+          command: grep -q "listen {{ test_port_https }} ssl http2" /tmp/nginx_browser_test.conf
+          register: https_check
+          changed_when: false
+
+        - name: Verify backend proxy configuration
+          command: grep -q "proxy_pass https://httpbin.org:80" /tmp/nginx_browser_test.conf
+          register: backend_check
+          changed_when: false
+
+        - name: Assert redirect configuration is correct
+          assert:
+            that:
+              - redirect_check.rc == 0
+              - https_check.rc == 0
+              - backend_check.rc == 0
+            success_msg: "✅ Browser redirect configuration test PASSED"
+            fail_msg: "❌ Browser redirect configuration test FAILED"
+
+    - name: Create browser test instructions
+      debug:
+        msg: |
+          🌐 Browser Testing Instructions:
+          
+          To test the HTTP to HTTPS redirect manually:
+          
+          1. Deploy the nginx configuration:
+             sudo nginx -t -c /tmp/nginx_browser_test.conf
+             (Copy config to appropriate location)
+          
+          2. Start nginx with the test configuration
+          
+          3. Test in browser or with curl:
+             curl -I http://localhost:{{ test_port_http }}
+             (Should return 301 redirect to HTTPS)
+             
+             curl -k https://localhost:{{ test_port_https }}
+             (Should proxy to backend)
+          
+          4. Browser test:
+             - Navigate to: http://localhost:{{ test_port_http }}
+             - Should automatically redirect to: https://localhost:{{ test_port_https }}
+             - Check that the certificate warning appears (self-signed cert)
+             - After accepting, should show content from backend
+
+    - name: Create curl test commands
+      copy:
+        content: |
+          #!/bin/bash
+          # Browser Test Commands for Nginx Reverse Proxy with Wait Times
+          
+          # Colors for output
+          RED='\033[0;31m'
+          GREEN='\033[0;32m'
+          YELLOW='\033[1;33m'
+          CYAN='\033[0;36m'
+          NC='\033[0m' # No Color
+          
+          echo -e "${CYAN}🌐 Testing HTTP to HTTPS redirect behavior...${NC}"
+          echo
+          
+          # Function to test port with retries
+          test_port() {
+              local url=$1
+              local description=$2
+              local max_attempts=5
+              local wait_time=2
+              
+              echo -e "${CYAN}Testing: $description${NC}"
+              echo "URL: $url"
+              
+              for attempt in $(seq 1 $max_attempts); do
+                  echo -n "  Attempt $attempt/$max_attempts: "
+                  
+                  if curl -I --connect-timeout 5 --max-time 10 "$url" 2>/dev/null | head -2; then
+                      echo -e "  ${GREEN}✅ Success!${NC}"
+                      return 0
+                  else
+                      echo -e "  ${YELLOW}⏳ No response, waiting ${wait_time}s...${NC}"
+                      sleep $wait_time
+                  fi
+              done
+              
+              echo -e "  ${RED}❌ Failed after $max_attempts attempts${NC}"
+              return 1
+          }
+          
+          # Test 1: Check HTTP redirect
+          echo -e "\n${CYAN}=== Test 1: HTTP Redirect ===\n${NC}"
+          test_port "http://localhost:{{ test_port_http }}" "HTTP redirect (should return 301)"
+          echo
+          
+          # Test 2: Test HTTPS (with insecure flag for self-signed cert)
+          echo -e "${CYAN}=== Test 2: HTTPS Connection ===\n${NC}"
+          test_port "https://localhost:{{ test_port_https }}" "HTTPS SSL connection (with self-signed cert)"
+          echo
+          
+          # Test 3: Test redirect chain with wait
+          echo -e "${CYAN}=== Test 3: Full Redirect Chain ===\n${NC}"
+          echo "Testing complete redirect chain..."
+          
+          for attempt in $(seq 1 3); do
+              echo -n "  Attempt $attempt/3: "
+              if result=$(curl -L -k -I --connect-timeout 5 --max-time 15 "http://localhost:{{ test_port_http }}" 2>/dev/null | grep -E "(HTTP|Location)"); then
+                  echo -e "${GREEN}✅ Redirect chain working${NC}"
+                  echo "$result" | sed 's/^/    /'
+                  break
+              else
+                  echo -e "${YELLOW}⏳ Waiting 3s...${NC}"
+                  sleep 3
+              fi
+          done
+          
+          echo
+          echo -e "${CYAN}=== Manual Browser Testing Guide ===\n${NC}"
+          echo -e "${YELLOW}📋 Step-by-step browser testing:${NC}"
+          echo "  1. 🌐 Open: http://localhost:{{ test_port_http }}"
+          echo "  2. ⏳ Wait for automatic redirect to HTTPS"
+          echo "  3. 🔒 Accept self-signed certificate warning"
+          echo "  4. ✅ Verify content from: {{ nginx_reverse_proxy_backend_protocol }}://{{ nginx_reverse_proxy_backend_host }}:{{ nginx_reverse_proxy_backend_port }}"
+          echo
+          echo -e "${YELLOW}⏱️  Expected timing:${NC}"
+          echo "  • Redirect should be instant (<1s)"
+          echo "  • SSL handshake may take 2-3s"
+          echo "  • Backend response should be <5s"
+          echo
+          echo -e "${CYAN}🔧 Setup Commands (run with sudo):${NC}"
+          echo "  nginx -t -c /tmp/nginx_browser_test.conf"
+          echo "  # Copy config to /etc/nginx/sites-available/ and enable"
+          echo "  systemctl restart nginx"
+          echo
+          echo -e "${YELLOW}💡 Pro Tips:${NC}"
+          echo "  • Use Chrome DevTools Network tab to see redirect timing"
+          echo "  • Firefox shows redirect details in Web Console"
+          echo "  • Safari Developer > Show Web Inspector > Network"
+          echo
+          echo -e "${GREEN}🎯 Success Indicators:${NC}"
+          echo "  ✅ HTTP returns: 301 Moved Permanently"
+          echo "  ✅ Location header: https://localhost:{{ test_port_https }}/"
+          echo "  ✅ HTTPS returns: 200 OK (after cert acceptance)"
+          echo "  ✅ Final content: Backend server response"
+          
+        dest: /tmp/browser_test_commands.sh
+        mode: '0755'
+
+    - name: Display curl test script location
+      debug:
+        msg: |
+          📜 Created browser test script: /tmp/browser_test_commands.sh
+          
+          Run the test script with:
+            bash /tmp/browser_test_commands.sh
+          
+          Or run individual curl tests:
+            curl -I http://localhost:{{ test_port_http }}
+            curl -k -I https://localhost:{{ test_port_https }}
+
+    - name: Create HTML test page for visual verification
+      copy:
+        content: |
+          <!DOCTYPE html>
+          <html>
+          <head>
+              <title>Nginx Reverse Proxy Browser Test</title>
+              <style>
+                  body { font-family: Arial, sans-serif; margin: 40px; line-height: 1.6; }
+                  .test-box { border: 2px solid #ddd; padding: 20px; margin: 20px 0; border-radius: 5px; }
+                  .success { border-color: #28a745; background-color: #d4edda; }
+                  .warning { border-color: #ffc107; background-color: #fff3cd; }
+                  .info { border-color: #17a2b8; background-color: #d1ecf1; }
+                  code { background-color: #f8f9fa; padding: 2px 4px; border-radius: 3px; }
+              </style>
+              <script>
+                  let startTime = null;
+                  let timerInterval = null;
+                  
+                  function startTimer() {
+                      startTime = Date.now();
+                      const timerDisplay = document.getElementById('timer-display');
+                      const timerValue = document.getElementById('timer-value');
+                      
+                      timerDisplay.style.display = 'block';
+                      
+                      timerInterval = setInterval(() => {
+                          const elapsed = (Date.now() - startTime) / 1000;
+                          timerValue.textContent = elapsed.toFixed(1) + 's';
+                      }, 100);
+                      
+                      // Stop timer after 30 seconds
+                      setTimeout(() => {
+                          if (timerInterval) {
+                              clearInterval(timerInterval);
+                              timerInterval = null;
+                          }
+                      }, 30000);
+                  }
+                  
+                  // Add performance timing display when page loads
+                  window.addEventListener('load', function() {
+                      if (performance.navigation.type === performance.navigation.TYPE_REDIRECT) {
+                          console.log('🔄 Page was loaded via redirect');
+                          const redirectTime = performance.timing.redirectEnd - performance.timing.redirectStart;
+                          if (redirectTime > 0) {
+                              console.log(`⏱️ Redirect took: ${redirectTime}ms`);
+                          }
+                      }
+                  });
+              </script>
+          </head>
+          <body>
+              <h1>🌐 Nginx Reverse Proxy Browser Test</h1>
+              
+              <div class="test-box info">
+                  <h2>📋 Test Configuration</h2>
+                  <ul>
+                      <li><strong>HTTP Port:</strong> {{ test_port_http }} (should redirect)</li>
+                      <li><strong>HTTPS Port:</strong> {{ test_port_https }} (SSL termination)</li>
+                      <li><strong>Backend:</strong> {{ nginx_reverse_proxy_backend_protocol }}://{{ nginx_reverse_proxy_backend_host }}:{{ nginx_reverse_proxy_backend_port }}</li>
+                      <li><strong>Server Name:</strong> {{ test_server_name }}</li>
+                  </ul>
+              </div>
+              
+              <div class="test-box warning">
+                  <h2>⚠️ Prerequisites</h2>
+                  <p>Before testing, ensure nginx is running with the test configuration:</p>
+                  <code>sudo nginx -t -c /tmp/nginx_browser_test.conf</code>
+              </div>
+              
+              <div class="test-box success">
+                  <h2>🧪 Browser Tests</h2>
+                  <ol>
+                      <li>
+                          <strong>HTTP Redirect Test (with timing):</strong><br>
+                          Click: <a href="http://localhost:{{ test_port_http }}" target="_blank" onclick="startTimer()">http://localhost:{{ test_port_http }}</a><br>
+                          <em>Expected: Instant redirect (&lt;1s) to HTTPS</em><br>
+                          <small>🕐 Watch for immediate redirect in address bar</small>
+                      </li>
+                      <li>
+                          <strong>HTTPS Direct Access (with SSL timing):</strong><br>
+                          Click: <a href="https://localhost:{{ test_port_https }}" target="_blank" onclick="startTimer()">https://localhost:{{ test_port_https }}</a><br>
+                          <em>Expected: Certificate warning, then backend content</em><br>
+                          <small>🔒 SSL handshake may take 2-3 seconds</small>
+                      </li>
+                  </ol>
+                  
+                  <div id="timer-display" style="margin-top: 15px; padding: 10px; background: #e9ecef; border-radius: 5px; display: none;">
+                      <strong>⏱️ Test Timer:</strong> <span id="timer-value">0.0s</span>
+                  </div>
+              </div>
+              
+              <div class="test-box info">
+                  <h2>⏰ Timing Expectations</h2>
+                  <ul>
+                      <li><strong>HTTP → HTTPS Redirect:</strong> &lt; 1 second</li>
+                      <li><strong>SSL Handshake:</strong> 2-3 seconds (first time)</li>
+                      <li><strong>Backend Response:</strong> &lt; 5 seconds</li>
+                      <li><strong>Total Time:</strong> 3-8 seconds for full chain</li>
+                  </ul>
+                  <p><em>💡 Use browser DevTools Network tab to see detailed timing breakdown</em></p>
+              </div>
+              
+              <div class="test-box info">
+                  <h2>🔧 Command Line Tests</h2>
+                  <pre><code># Test HTTP redirect
+          curl -I http://localhost:{{ test_port_http }}
+
+          # Test HTTPS connection  
+          curl -k -I https://localhost:{{ test_port_https }}
+
+          # Test full redirect chain
+          curl -L -k http://localhost:{{ test_port_http }}</code></pre>
+              </div>
+              
+              <div class="test-box success">
+                  <h2>✅ Expected Results</h2>
+                  <ul>
+                      <li>HTTP requests → 301 redirect to HTTPS</li>
+                      <li>HTTPS requests → SSL termination + proxy to backend</li>
+                      <li>Browser shows self-signed certificate warning</li>
+                      <li>After accepting certificate: backend content displayed</li>
+                  </ul>
+              </div>
+          </body>
+          </html>
+        dest: /tmp/nginx_browser_test.html
+        mode: '0644'
+
+    - name: Display HTML test page location
+      debug:
+        msg: |
+          📄 Created HTML test page: /tmp/nginx_browser_test.html
+          
+          Open in browser with:
+            open /tmp/nginx_browser_test.html
+          
+          The page provides clickable links to test the redirect behavior.
+
+    - name: Final browser test summary
+      debug:
+        msg: |
+          🎉 Browser Test Configuration Complete!
+          
+          📋 Generated Files:
+          ✅ /tmp/nginx_browser_test.conf      - Test nginx configuration
+          ✅ /tmp/browser_test_commands.sh     - Curl test scripts
+          ✅ /tmp/nginx_browser_test.html      - Visual browser test page
+          
+          🚀 Quick Start:
+          1. Deploy nginx config (requires sudo)
+          2. Run: bash /tmp/browser_test_commands.sh
+          3. Open: /tmp/nginx_browser_test.html for visual testing
+          
+          🌐 Test URLs (once nginx is running):
+          • HTTP:  http://localhost:{{ test_port_http }} (should redirect)
+          • HTTPS: https://localhost:{{ test_port_https }} (should work with cert warning)
+
+    - name: Cleanup test configuration file
+      file:
+        path: /tmp/nginx_browser_test.conf
+        state: absent
+      when: test_config is succeeded

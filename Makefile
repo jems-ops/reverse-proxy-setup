@@ -35,6 +35,7 @@ test: check-deps ## Run all tests (recommended)
 	@$(MAKE) lint
 	@$(MAKE) test-basic
 	@$(MAKE) test-comprehensive
+	@$(MAKE) test-browser
 	@$(MAKE) molecule-syntax
 	@echo "$(BOLD)$(GREEN)✅ All tests completed successfully!$(RESET)"
 	@echo ""
@@ -43,9 +44,14 @@ test: check-deps ## Run all tests (recommended)
 	@echo "  ✅ Ansible lint check"
 	@echo "  ✅ Basic template rendering"
 	@echo "  ✅ Comprehensive functionality tests"
+	@echo "  ✅ Browser redirect configuration"
 	@echo "  ✅ Molecule syntax validation"
 	@echo ""
 	@echo "$(BOLD)$(GREEN)🎯 Your nginx reverse proxy role is production ready!$(RESET)"
+	@echo ""
+	@echo "$(BOLD)Browser Testing:$(RESET)"
+	@echo "  • Run 'make test-browser-open' for visual testing"
+	@echo "  • Run 'make test-curl' for command-line testing"
 
 test-basic: ## Run basic template validation test
 	@echo "$(CYAN)🧪 Running basic template validation test...$(RESET)"
@@ -64,6 +70,50 @@ test-verbose: ## Run comprehensive tests with verbose output
 test-custom: ## Run basic test with custom backend (make test-custom BACKEND=myapi.com)
 	@echo "$(CYAN)🧪 Running test with custom backend: $(BACKEND)$(RESET)"
 	@ansible-playbook -i $(ANSIBLE_INVENTORY) -c $(ANSIBLE_CONNECTION) $(TEST_BASIC) -e "nginx_reverse_proxy_backend_host=$(BACKEND)"
+
+test-browser: ## Generate browser test configuration and scripts
+	@echo "$(CYAN)🌍 Running browser test setup...$(RESET)"
+	@ansible-playbook -i $(ANSIBLE_INVENTORY) -c $(ANSIBLE_CONNECTION) test_browser.yml
+	@echo "$(GREEN)✅ Browser test setup completed$(RESET)"
+
+test-browser-open: ## Generate browser tests and open HTML test page
+	@echo "$(CYAN)🌍 Setting up browser tests...$(RESET)"
+	@ansible-playbook -i $(ANSIBLE_INVENTORY) -c $(ANSIBLE_CONNECTION) test_browser.yml
+	@echo "$(CYAN)📱 Opening browser test page...$(RESET)"
+	@open /tmp/nginx_browser_test.html 2>/dev/null || echo "$(YELLOW)⚠️  Open manually: /tmp/nginx_browser_test.html$(RESET)"
+	@echo "$(GREEN)✅ Browser test page opened$(RESET)"
+
+test-curl: ## Run curl-based HTTP/HTTPS redirect tests
+	@echo "$(CYAN)🌍 Running curl-based browser tests...$(RESET)"
+	@if [ -f /tmp/browser_test_commands.sh ]; then \
+		bash /tmp/browser_test_commands.sh; \
+	else \
+		echo "$(YELLOW)⚠️  Run 'make test-browser' first to generate test scripts$(RESET)"; \
+	fi
+
+test-wait: ## Test HTTP/HTTPS with wait times and retries (requires nginx running)
+	@echo "$(CYAN)🕰️ Testing with wait times and retries...$(RESET)"
+	@echo "$(YELLOW)This test requires nginx to be running with the test configuration$(RESET)"
+	@echo ""
+	@echo "Generating fresh test configuration..."
+	@$(MAKE) test-browser > /dev/null 2>&1
+	@echo "$(CYAN)Starting tests with 5-attempt retries and 2s waits...$(RESET)"
+	@bash /tmp/browser_test_commands.sh
+
+test-live: ## Generate config, start simple HTTP server, and test redirects
+	@echo "$(CYAN)🌍 Setting up live redirect testing...$(RESET)"
+	@$(MAKE) test-browser > /dev/null 2>&1
+	@echo "$(YELLOW)Note: This would require nginx to be installed and configured$(RESET)"
+	@echo "$(CYAN)Generated test files:$(RESET)"
+	@echo "  • Test script: /tmp/browser_test_commands.sh"
+	@echo "  • HTML page: /tmp/nginx_browser_test.html"
+	@echo "  • Config file: Generated but cleaned up"
+	@echo ""
+	@echo "$(BOLD)To test with a real nginx setup:$(RESET)"
+	@echo "  1. Install nginx: brew install nginx (macOS) or apt-get install nginx"
+	@echo "  2. Generate config: make test-browser"
+	@echo "  3. Deploy config to nginx"
+	@echo "  4. Run tests: make test-wait"
 
 ##@ Code Quality
 syntax: ## Check YAML syntax of all files

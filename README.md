@@ -128,8 +128,18 @@ make check-deps
 - **Local Testing**: Fast template and configuration validation
 - **Molecule Testing**: Container-based integration testing
 - **Custom Testing**: Test with your own backend configurations
+- **Browser Testing**: HTTP to HTTPS redirect validation with visual testing
 
-For detailed testing documentation, see [MAKEFILE_GUIDE.md](MAKEFILE_GUIDE.md) and [TESTING.md](TESTING.md).
+### Browser Testing
+```bash
+# Visual browser testing
+make test-browser-open
+
+# Command-line redirect testing  
+make test-curl
+```
+
+For detailed testing documentation, see [MAKEFILE_GUIDE.md](MAKEFILE_GUIDE.md), [TESTING.md](TESTING.md), and [BROWSER_TESTING.md](BROWSER_TESTING.md).
 
 License
 -------
