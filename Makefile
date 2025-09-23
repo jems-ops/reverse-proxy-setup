@@ -75,12 +75,17 @@ syntax: ## Check YAML syntax of all files
 lint: ## Run ansible-lint on the role
 	@echo "$(CYAN)🔍 Running ansible-lint...$(RESET)"
 	@if command -v ansible-lint >/dev/null 2>&1; then \
-		ansible-lint . > /dev/null 2>&1 && \
+		echo "Checking ansible-lint..."; \
+		ansible-lint . 2>/tmp/lint_error.log && \
 		echo "$(GREEN)✅ Ansible lint check passed$(RESET)" || \
-		echo "$(YELLOW)⚠️  Ansible lint issues detected (check manually with: ansible-lint .)$(RESET)"; \
+		(grep -q "versions do not match" /tmp/lint_error.log && \
+		 echo "$(YELLOW)⚠️  Ansible version mismatch detected but continuing (common on macOS)$(RESET)" && \
+		 ansible-lint . --offline 2>/dev/null || \
+		 echo "$(YELLOW)⚠️  Ansible lint issues detected (check manually with: ansible-lint .)$(RESET)"); \
 	else \
 		echo "$(YELLOW)⚠️  ansible-lint not installed, skipping$(RESET)"; \
 	fi
+	@rm -f /tmp/lint_error.log
 
 format: ## Check code formatting and style
 	@$(MAKE) syntax
@@ -131,8 +136,8 @@ molecule-reset: ## Reset molecule environment (destroy + clean)
 dev-setup: ## Install development dependencies
 	@echo "$(CYAN)🔧 Installing development dependencies...$(RESET)"
 	@echo "Installing Ansible and testing tools..."
-	@pip install --user ansible ansible-lint molecule molecule-plugins[docker] || \
-		echo "$(RED)❌ Failed to install some packages. Try: pip install ansible$(RESET)"
+	@pip install --upgrade ansible-core ansible-lint molecule molecule-plugins[docker] || \
+		echo "$(RED)❌ Failed to install some packages. Try: pip install ansible-core$(RESET)"
 	@echo "$(GREEN)✅ Development setup completed$(RESET)"
 	@echo ""
 	@echo "$(BOLD)Installed tools:$(RESET)"
@@ -141,11 +146,23 @@ dev-setup: ## Install development dependencies
 	@molecule --version 2>/dev/null | head -n1 || echo "  ❌ Molecule: Not installed"
 	@docker --version 2>/dev/null || echo "  ❌ Docker: Not installed"
 
+ansible-fix: ## Fix Ansible version mismatch issues
+	@echo "$(CYAN)🔧 Fixing Ansible environment...$(RESET)"
+	@echo "Current versions:"
+	@ansible --version | head -n1
+	@echo "Reinstalling ansible-core and ansible-lint..."
+	@pip uninstall -y ansible ansible-core ansible-lint || true
+	@pip install ansible-core ansible-lint
+	@echo "$(GREEN)✅ Ansible environment fixed$(RESET)"
+	@echo "New versions:"
+	@ansible --version | head -n1
+	@ansible-lint --version
+
 check-deps: ## Check if required dependencies are installed
 	@echo "$(CYAN)🔍 Checking dependencies...$(RESET)"
 	@echo -n "Ansible: "
 	@command -v ansible >/dev/null 2>&1 && echo "$(GREEN)✅ Available$(RESET)" || \
-		(echo "$(RED)❌ Missing$(RESET)" && echo "Install with: pip install ansible" && exit 1)
+		(echo "$(RED)❌ Missing$(RESET)" && echo "Install with: pip install ansible-core" && exit 1)
 	@echo -n "ansible-lint: "
 	@command -v ansible-lint >/dev/null 2>&1 && echo "$(GREEN)✅ Available$(RESET)" || \
 		echo "$(YELLOW)⚠️  Optional$(RESET)"
@@ -155,6 +172,28 @@ check-deps: ## Check if required dependencies are installed
 	@echo -n "Docker: "
 	@command -v docker >/dev/null 2>&1 && echo "$(GREEN)✅ Available$(RESET)" || \
 		echo "$(YELLOW)⚠️  Optional$(RESET)"
+
+diagnose: ## Diagnose common issues with Ansible environment
+	@echo "$(BOLD)$(CYAN)Ansible Environment Diagnostics$(RESET)"
+	@echo ""
+	@echo "$(BOLD)Ansible Version Information:$(RESET)"
+	@ansible --version 2>/dev/null | head -3 || echo "Ansible not found"
+	@echo ""
+	@echo "$(BOLD)Python Information:$(RESET)"
+	@python3 --version
+	@which python3
+	@echo ""
+	@echo "$(BOLD)Installed Packages:$(RESET)"
+	@pip list | grep -i ansible || echo "No ansible packages found"
+	@echo ""
+	@echo "$(BOLD)Path Information:$(RESET)"
+	@echo "Ansible location: $$(which ansible 2>/dev/null || echo 'Not found')"
+	@echo "ansible-lint location: $$(which ansible-lint 2>/dev/null || echo 'Not found')"
+	@echo ""
+	@echo "$(BOLD)Common Issues:$(RESET)"
+	@echo "• If you see version mismatch errors, run: make ansible-fix"
+	@echo "• If ansible-lint fails, try: pip install --upgrade ansible-lint"
+	@echo "• If using conda/anaconda, consider using: conda install ansible"
 
 ##@ Utilities
 clean: ## Clean up temporary files and containers
