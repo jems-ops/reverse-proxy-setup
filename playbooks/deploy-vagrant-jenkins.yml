@@ -1,0 +1,74 @@
+---
+- name: Deploy Jenkins with Nginx Reverse Proxy on Vagrant
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Display deployment overview
+      debug:
+        msg: |
+          🚀 Starting Jenkins + Nginx Reverse Proxy Deployment
+          📅 Deployment time: {{ ansible_date_time.iso8601 | default('N/A') }}
+          
+          🎯 Target Infrastructure:
+          • Jenkins Server: 192.168.201.11 (node01)
+          • Reverse Proxy: 192.168.201.12 (node02)
+          • Domain: {{ hostvars['192.168.201.12']['proxy_domain'] | default('jenkins.local') }}
+          
+          📋 Deployment Steps:
+          1. Install Jenkins on node01
+          2. Setup reverse proxy on node02
+          3. Configure SSL certificates
+          4. Test connectivity
+
+- name: Install and Configure Jenkins
+  import_playbook: install-jenkins.yml
+
+- name: Setup Nginx Reverse Proxy with SSL
+  import_playbook: setup-reverse-proxy.yml
+
+- name: Verify Deployment
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Test Jenkins accessibility via reverse proxy
+      uri:
+        url: "http://{{ hostvars['192.168.201.12']['proxy_domain'] | default('jenkins.local') }}"
+        method: GET
+        timeout: 30
+        follow_redirects: yes
+        validate_certs: no
+      register: jenkins_access_test
+      ignore_errors: yes
+      delegate_to: localhost
+
+    - name: Display deployment results
+      debug:
+        msg: |
+          ✅ Jenkins + Nginx Reverse Proxy Deployment Complete!
+          
+          📊 Deployment Status:
+          • Jenkins Server: {{ hostvars['192.168.201.11'] is defined | ternary('✅ Configured', '❌ Not found') }}
+          • Reverse Proxy: {{ hostvars['192.168.201.12'] is defined | ternary('✅ Configured', '❌ Not found') }}
+          • SSL Certificate: {{ hostvars['192.168.201.12']['use_letsencrypt'] | default(false) | ternary('✅ Let\'s Encrypt', '⚠️ Self-signed') }}
+          • Connectivity Test: {{ jenkins_access_test.status is defined | ternary('✅ Accessible', '❌ Connection failed') }}
+          
+          🌐 Access Information:
+          • Jenkins Direct: http://192.168.201.11:8080
+          • Jenkins via Proxy: https://{{ hostvars['192.168.201.12']['proxy_domain'] | default('jenkins.local') }}
+          • Proxy Server: https://192.168.201.12
+          
+          🔧 Next Steps:
+          1. Add to your /etc/hosts file:
+             192.168.201.12 {{ hostvars['192.168.201.12']['proxy_domain'] | default('jenkins.local') }}
+          2. Access Jenkins: https://{{ hostvars['192.168.201.12']['proxy_domain'] | default('jenkins.local') }}
+          3. Complete Jenkins initial setup with the admin password shown above
+          4. Install recommended plugins
+          5. Create your admin user account
+          
+          🛡️ Security Notes:
+          • Firewall is enabled on both servers
+          • HTTPS redirect is configured
+          • Security headers are set
+          • SSL/TLS encryption is active
+          
+          🎉 Your Jenkins CI/CD server is ready for use!

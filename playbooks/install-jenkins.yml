@@ -1,0 +1,140 @@
+---
+- name: Install and Configure Jenkins
+  hosts: jenkins_servers
+  become: yes
+  gather_facts: yes
+  
+  vars:
+    jenkins_home: /var/lib/jenkins
+    jenkins_http_port: "{{ jenkins_port | default(8080) }}"
+    java_packages:
+      - openjdk-17-jdk
+    
+  tasks:
+    - name: Display Jenkins installation information
+      debug:
+        msg: |
+          🔧 Installing Jenkins on {{ inventory_hostname }}
+          📅 Installation time: {{ ansible_date_time.iso8601 }}
+          🖥️  Target host: {{ ansible_host }}
+          🔗 Jenkins Port: {{ jenkins_http_port }}
+          👤 Admin User: {{ jenkins_admin_username }}
+
+    - name: Update apt package cache
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+      when: ansible_os_family == "Debian"
+
+    - name: Install Java OpenJDK
+      package:
+        name: "{{ java_packages }}"
+        state: present
+      when: ansible_os_family == "Debian"
+
+    - name: Install Java OpenJDK (RedHat/CentOS)
+      package:
+        name: java-17-openjdk-devel
+        state: present
+      when: ansible_os_family == "RedHat"
+
+    - name: Add Jenkins GPG key
+      apt_key:
+        url: https://pkg.jenkins.io/debian-stable/jenkins.io-2023.key
+        state: present
+      when: ansible_os_family == "Debian"
+
+    - name: Add Jenkins repository
+      apt_repository:
+        repo: deb https://pkg.jenkins.io/debian-stable binary/
+        state: present
+        update_cache: yes
+      when: ansible_os_family == "Debian"
+
+    - name: Install Jenkins
+      package:
+        name: jenkins
+        state: present
+
+    - name: Configure Jenkins port
+      lineinfile:
+        path: /etc/default/jenkins
+        regexp: '^HTTP_PORT='
+        line: 'HTTP_PORT={{ jenkins_http_port }}'
+        backup: yes
+      notify: restart jenkins
+      when: ansible_os_family == "Debian"
+
+    - name: Configure Jenkins listen address
+      lineinfile:
+        path: /etc/default/jenkins
+        regexp: '^JENKINS_ARGS='
+        line: 'JENKINS_ARGS="--webroot=/var/cache/$NAME/war --httpPort=$HTTP_PORT --httpListenAddress=0.0.0.0"'
+        backup: yes
+      notify: restart jenkins
+      when: ansible_os_family == "Debian"
+
+    - name: Start and enable Jenkins service
+      systemd:
+        name: jenkins
+        state: started
+        enabled: yes
+        daemon_reload: yes
+
+    - name: Wait for Jenkins to start
+      wait_for:
+        port: "{{ jenkins_http_port }}"
+        host: "{{ ansible_default_ipv4.address }}"
+        delay: 30
+        timeout: 300
+
+    - name: Get Jenkins initial admin password
+      slurp:
+        src: "{{ jenkins_home }}/secrets/initialAdminPassword"
+      register: jenkins_initial_password
+      ignore_errors: yes
+
+    - name: Display Jenkins access information
+      debug:
+        msg: |
+          ✅ Jenkins Installation Complete!
+          
+          📋 Access Information:
+          • URL: http://{{ ansible_host }}:{{ jenkins_http_port }}
+          • Initial Admin Password: {{ jenkins_initial_password.content | b64decode | trim if jenkins_initial_password.content is defined else 'Not available (may already be configured)' }}
+          • Admin Username: {{ jenkins_admin_username }}
+          • Admin Password: {{ jenkins_admin_password }}
+          
+          🔧 Next Steps:
+          1. Access Jenkins web interface
+          2. Complete initial setup wizard
+          3. Install recommended plugins
+          4. Create admin user account
+          
+          🌐 Jenkins will be accessible via reverse proxy at: https://{{ proxy_domain }}
+
+    - name: Configure firewall for Jenkins (if ufw is installed)
+      ufw:
+        rule: allow
+        port: "{{ jenkins_http_port }}"
+        proto: tcp
+      ignore_errors: yes
+
+    - name: Check Jenkins service status
+      systemd:
+        name: jenkins
+      register: jenkins_status
+
+    - name: Display Jenkins service status
+      debug:
+        msg: |
+          📊 Jenkins Service Status: {{ jenkins_status.status.ActiveState }}
+          🔄 Service Enabled: {{ jenkins_status.status.UnitFileState }}
+          💾 Memory Usage: {{ ansible_memfree_mb }}MB free of {{ ansible_memtotal_mb }}MB total
+
+  handlers:
+    - name: restart jenkins
+      systemd:
+        name: jenkins
+        state: restarted
+        daemon_reload: yes

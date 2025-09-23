@@ -2,7 +2,7 @@
 # Author: Jimi
 # Description: Easy-to-use commands for testing and managing the nginx reverse proxy role
 
-.PHONY: help test test-basic test-comprehensive lint syntax clean install dev-setup molecule-syntax molecule-create molecule-destroy molecule-test check-deps list-targets playbook-dry-run playbook-deploy playbook-deploy-test playbook-no-sudo
+.PHONY: help test test-basic test-comprehensive lint syntax clean install dev-setup molecule-syntax molecule-create molecule-destroy molecule-test check-deps list-targets playbook-dry-run playbook-deploy playbook-deploy-test playbook-no-sudo vagrant-test-connection vagrant-deploy-jenkins vagrant-setup-proxy vagrant-deploy-full vagrant-status
 
 # Default target
 .DEFAULT_GOAL := help
@@ -261,6 +261,35 @@ playbook-deploy-test: ## Deploy nginx reverse proxy in test mode (no sudo)
 playbook-no-sudo: ## Run playbook that never attempts sudo (guaranteed no password prompt)
 	@echo "$(CYAN)🚫 Running playbook with no sudo access...$(RESET)"
 	@cd playbooks && ansible-playbook --check --diff -v -i inventories/localhost-test deploy-nginx-proxy-no-sudo.yml
+
+##@ Vagrant Jenkins Deployment
+vagrant-test-connection: ## Test connection to Vagrant nodes
+	@echo "$(CYAN)🔍 Testing connection to Vagrant nodes...$(RESET)"
+	@echo "Note: This will prompt for SSH password (use: vagrant)"
+	@cd playbooks && ansible -i inventories/vagrant all -m ping --ask-pass
+
+vagrant-deploy-jenkins: ## Install Jenkins on Vagrant node01
+	@echo "$(CYAN)🚀 Installing Jenkins on node01 (192.168.201.11)...$(RESET)"
+	@echo "Note: This will prompt for SSH password (use: vagrant)"
+	@cd playbooks && ansible-playbook -i inventories/vagrant install-jenkins.yml --ask-pass --ask-become-pass
+
+vagrant-setup-proxy: ## Setup reverse proxy on Vagrant node02
+	@echo "$(CYAN)🔐 Setting up reverse proxy on node02 (192.168.201.12)...$(RESET)"
+	@echo "Note: This will prompt for SSH password (use: vagrant)"
+	@cd playbooks && ansible-playbook -i inventories/vagrant setup-reverse-proxy.yml --ask-pass --ask-become-pass
+
+vagrant-deploy-full: ## Full deployment - Jenkins + Reverse Proxy on Vagrant
+	@echo "$(CYAN)🎆 Full Jenkins + Reverse Proxy deployment on Vagrant...$(RESET)"
+	@echo "Note: This will prompt for SSH password (use: vagrant)"
+	@cd playbooks && ansible-playbook -i inventories/vagrant deploy-vagrant-jenkins.yml --ask-pass --ask-become-pass
+
+vagrant-status: ## Check status of services on Vagrant nodes
+	@echo "$(CYAN)📊 Checking service status on Vagrant nodes...$(RESET)"
+	@echo "Note: This will prompt for SSH password (use: vagrant)"
+	@echo "Jenkins Status (node01):"
+	@cd playbooks && ansible -i inventories/vagrant jenkins_servers -m systemd -a "name=jenkins" --ask-pass --ask-become-pass | grep -E "(SUCCESS|FAILED|state)"
+	@echo "Nginx Status (node02):"
+	@cd playbooks && ansible -i inventories/vagrant proxy_servers -m systemd -a "name=nginx" --ask-pass --ask-become-pass | grep -E "(SUCCESS|FAILED|state)"
 
 ##@ Utilities
 clean: ## Clean up temporary files and containers
