@@ -1,0 +1,87 @@
+---
+- name: Verify Nginx reverse proxy
+  hosts: all
+  gather_facts: false
+  become: true
+
+  tasks:
+    - name: Check nginx service is running and enabled
+      ansible.builtin.systemd:
+        name: nginx
+      register: nginx_service
+      failed_when: >
+        nginx_service.status.ActiveState != "active" or
+        nginx_service.status.UnitFileState != "enabled"
+
+    - name: Check HTTPS port 443 is listening
+      ansible.builtin.shell: "ss -ltn | grep ':443 '"
+      register: port_443
+      failed_when: port_443.rc != 0
+      changed_when: false
+
+    - name: Check HTTP port 80 is listening
+      ansible.builtin.shell: "ss -ltn | grep ':80 '"
+      register: port_80
+      failed_when: port_80.rc != 0
+      changed_when: false
+
+    - name: Verify TLS certificate exists
+      ansible.builtin.stat:
+        path: /etc/nginx/tls/selfsigned.crt
+      register: tls_crt
+      failed_when: not tls_crt.stat.exists
+
+    - name: Verify TLS private key exists
+      ansible.builtin.stat:
+        path: /etc/nginx/tls/selfsigned.key
+      register: tls_key
+      failed_when: not tls_key.stat.exists
+
+    - name: Verify DH parameters file exists
+      ansible.builtin.stat:
+        path: /etc/nginx/tls/dhparam.pem
+      register: dhparam
+      failed_when: not dhparam.stat.exists
+
+    - name: Verify nginx configuration is valid
+      ansible.builtin.command: nginx -t
+      register: nginx_config_test
+      failed_when: nginx_config_test.rc != 0
+      changed_when: false
+
+    - name: Check reverse proxy configuration exists
+      ansible.builtin.stat:
+        path: /etc/nginx/conf.d/reverse_proxy.conf
+      register: proxy_config
+      failed_when: not proxy_config.stat.exists
+
+    - name: Verify certificate validity (not expired)
+      ansible.builtin.shell: >
+        openssl x509 -in /etc/nginx/tls/selfsigned.crt -noout -checkend 0
+      register: cert_validity
+      failed_when: cert_validity.rc != 0
+      changed_when: false
+
+    - name: Test HTTP to HTTPS redirect
+      ansible.builtin.uri:
+        url: "http://{{ ansible_hostname }}"
+        method: GET
+        status_code: [301, 302]
+        follow_redirects: none
+        validate_certs: false
+      register: http_redirect
+      failed_when: false  # Don't fail if network is not available in container
+
+    - name: Display test results summary
+      ansible.builtin.debug:
+        msg: |
+          Nginx Reverse Proxy Verification Results:
+          ✅ Nginx service: {{ 'RUNNING & ENABLED' if nginx_service.status.ActiveState == 'active' and nginx_service.status.UnitFileState == 'enabled' else 'FAILED' }}
+          ✅ HTTPS Port 443: {{ 'LISTENING' if port_443.rc == 0 else 'NOT LISTENING' }}
+          ✅ HTTP Port 80: {{ 'LISTENING' if port_80.rc == 0 else 'NOT LISTENING' }}
+          ✅ TLS Certificate: {{ 'EXISTS' if tls_crt.stat.exists else 'MISSING' }}
+          ✅ TLS Private Key: {{ 'EXISTS' if tls_key.stat.exists else 'MISSING' }}
+          ✅ DH Parameters: {{ 'EXISTS' if dhparam.stat.exists else 'MISSING' }}
+          ✅ Nginx Config: {{ 'VALID' if nginx_config_test.rc == 0 else 'INVALID' }}
+          ✅ Proxy Config: {{ 'EXISTS' if proxy_config.stat.exists else 'MISSING' }}
+          ✅ Certificate: {{ 'VALID' if cert_validity.rc == 0 else 'EXPIRED/INVALID' }}

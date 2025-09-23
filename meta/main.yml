@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MIT-0
+galaxy_info:
+  author: jimi
+  description: An Ansible role to deploy Nginx as a reverse proxy with self-signed TLS on RHEL/CentOS.
+  company: Leena Cloud Solutions
+  license: MIT
+  min_ansible_version: "2.14"
+  galaxy_tags:
+    - nginx
+    - reverseproxy
+    - tls
+    - rhel
+    - devops
+
+dependencies: []

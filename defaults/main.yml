@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: MIT-0
+---
+# defaults file for nginx_reverse_proxy
+
+# Backend server configuration
+nginx_reverse_proxy_backend_host: "127.0.0.1"
+nginx_reverse_proxy_backend_port: 8080
+nginx_reverse_proxy_backend_protocol: "http"
+
+# Server configuration
+nginx_reverse_proxy_server_name: "{{ ansible_hostname }}"
+nginx_reverse_proxy_listen_port_https: 443
+nginx_reverse_proxy_listen_port_http: 80
+
+# TLS configuration
+nginx_reverse_proxy_tls_dir: "/etc/nginx/tls"
+nginx_reverse_proxy_ssl_certificate: "{{ nginx_reverse_proxy_tls_dir }}/selfsigned.crt"
+nginx_reverse_proxy_ssl_certificate_key: "{{ nginx_reverse_proxy_tls_dir }}/selfsigned.key"
+nginx_reverse_proxy_ssl_dhparam: "{{ nginx_reverse_proxy_tls_dir }}/dhparam.pem"
+nginx_reverse_proxy_ssl_protocols: "TLSv1.2 TLSv1.3"
+
+# SSL certificate generation
+nginx_reverse_proxy_ssl_country: "US"
+nginx_reverse_proxy_ssl_state: "DC"
+nginx_reverse_proxy_ssl_locality: "Washington"
+nginx_reverse_proxy_ssl_organization: "Demo"
+nginx_reverse_proxy_ssl_organizational_unit: "IT"
+
+# Security headers
+nginx_reverse_proxy_security_headers_enabled: true
+nginx_reverse_proxy_hsts_max_age: 31536000

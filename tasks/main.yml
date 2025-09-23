@@ -1,0 +1,43 @@
+---
+- name: Install nginx
+  ansible.builtin.package:
+    name: nginx
+    state: present
+
+- name: Create TLS directory
+  ansible.builtin.file:
+    path: "{{ nginx_reverse_proxy_tls_dir }}"
+    state: directory
+    mode: '0755'
+
+- name: Generate self-signed TLS certificate if missing
+  ansible.builtin.command: >
+    openssl req -x509 -nodes -days 365
+    -newkey rsa:2048
+    -keyout {{ nginx_reverse_proxy_ssl_certificate_key }}
+    -out {{ nginx_reverse_proxy_ssl_certificate }}
+    -subj "/C={{ nginx_reverse_proxy_ssl_country }}/ST={{ nginx_reverse_proxy_ssl_state }}
+    /L={{ nginx_reverse_proxy_ssl_locality }}/O={{ nginx_reverse_proxy_ssl_organization }}
+    /OU={{ nginx_reverse_proxy_ssl_organizational_unit }}/CN={{ nginx_reverse_proxy_server_name }}"
+  args:
+    creates: "{{ nginx_reverse_proxy_ssl_certificate }}"
+  notify: Reload nginx
+
+- name: Generate dhparam.pem if missing
+  ansible.builtin.command: openssl dhparam -out {{ nginx_reverse_proxy_ssl_dhparam }} 2048
+  args:
+    creates: "{{ nginx_reverse_proxy_ssl_dhparam }}"
+  notify: Reload nginx
+
+- name: Deploy nginx reverse proxy config
+  ansible.builtin.template:
+    src: reverse_proxy.conf.j2
+    dest: /etc/nginx/conf.d/reverse_proxy.conf
+    mode: '0644'
+  notify: Reload nginx
+
+- name: Ensure nginx is enabled and running
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true
