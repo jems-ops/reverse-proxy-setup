@@ -107,11 +107,29 @@ Features
 Testing
 -------
 
-This role includes Molecule tests. To run the tests:
+This role includes comprehensive testing with an easy-to-use Makefile interface.
 
+### Quick Testing
 ```bash
-molecule test
+# See all available commands
+make help
+
+# Run complete test suite
+make test
+
+# Quick validation
+make quick-test
+
+# Check dependencies
+make check-deps
 ```
+
+### Testing Options
+- **Local Testing**: Fast template and configuration validation
+- **Molecule Testing**: Container-based integration testing
+- **Custom Testing**: Test with your own backend configurations
+
+For detailed testing documentation, see [MAKEFILE_GUIDE.md](MAKEFILE_GUIDE.md) and [TESTING.md](TESTING.md).
 
 License
 -------

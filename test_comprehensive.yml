@@ -1,0 +1,192 @@
+---
+- hosts: localhost
+  connection: local
+  gather_facts: true
+  become: false
+  
+  pre_tasks:
+    - name: Include role defaults
+      include_vars: defaults/main.yml
+
+  tasks:
+    # Test 1: Default Configuration
+    - name: Test default configuration
+      block:
+        - name: Generate default configuration
+          template:
+            src: templates/reverse_proxy.conf.j2
+            dest: /tmp/nginx_default.conf
+            mode: '0644'
+        
+        - name: Check default backend configuration
+          command: grep -q "proxy_pass http://127.0.0.1:8080" /tmp/nginx_default.conf
+          changed_when: false
+          register: default_test
+          
+        - name: Assert default configuration is correct
+          assert:
+            that: default_test.rc == 0
+            success_msg: "✅ Default configuration test PASSED"
+            fail_msg: "❌ Default configuration test FAILED"
+            
+        - name: Cleanup default config
+          file: 
+            path: /tmp/nginx_default.conf 
+            state: absent
+
+    # Test 2: Custom Backend
+    - name: Test custom backend configuration
+      block:
+        - name: Set custom backend variables
+          set_fact:
+            nginx_reverse_proxy_backend_host: "api.example.com"
+            nginx_reverse_proxy_backend_port: 3000
+            nginx_reverse_proxy_backend_protocol: "https"
+            nginx_reverse_proxy_server_name: "proxy.test.com"
+        - name: Generate custom backend configuration
+          template:
+            src: templates/reverse_proxy.conf.j2
+            dest: /tmp/nginx_custom.conf
+            mode: '0644'
+            
+        - name: Check custom backend configuration
+          command: grep -q "proxy_pass https://api.example.com:3000" /tmp/nginx_custom.conf
+          changed_when: false
+          register: custom_test
+          
+        - name: Check custom server name
+          command: grep -q "server_name proxy.test.com" /tmp/nginx_custom.conf
+          changed_when: false
+          register: server_name_test
+          
+        - name: Assert custom configuration is correct
+          assert:
+            that: 
+              - custom_test.rc == 0
+              - server_name_test.rc == 0
+            success_msg: "✅ Custom backend test PASSED"
+            fail_msg: "❌ Custom backend test FAILED"
+            
+        - name: Cleanup custom config
+          file: 
+            path: /tmp/nginx_custom.conf 
+            state: absent
+
+    # Test 3: Security Headers Toggle
+    - name: Test security headers toggle
+      block:
+        - name: Disable security headers
+          set_fact:
+            nginx_reverse_proxy_security_headers_enabled: false
+        - name: Generate configuration without security headers
+          template:
+            src: templates/reverse_proxy.conf.j2
+            dest: /tmp/nginx_no_headers.conf
+            mode: '0644'
+            
+        - name: Check that security headers are not present
+          command: grep -q "Strict-Transport-Security" /tmp/nginx_no_headers.conf
+          changed_when: false
+          register: headers_test
+          failed_when: headers_test.rc == 0
+          
+        - name: Display security headers test result
+          debug:
+            msg: "✅ Security headers toggle test PASSED"
+            
+        - name: Cleanup no headers config
+          file: 
+            path: /tmp/nginx_no_headers.conf 
+            state: absent
+
+    # Test 4: Custom Ports
+    - name: Test custom ports configuration
+      block:
+        - name: Set custom port variables
+          set_fact:
+            nginx_reverse_proxy_listen_port_https: 8443
+            nginx_reverse_proxy_listen_port_http: 8080
+        - name: Generate configuration with custom ports
+          template:
+            src: templates/reverse_proxy.conf.j2
+            dest: /tmp/nginx_ports.conf
+            mode: '0644'
+            
+        - name: Check HTTPS port configuration
+          command: grep -q "listen 8443 ssl http2" /tmp/nginx_ports.conf
+          changed_when: false
+          register: https_port_test
+          
+        - name: Check HTTP port configuration
+          command: grep -q "listen 8080" /tmp/nginx_ports.conf
+          changed_when: false
+          register: http_port_test
+          
+        - name: Assert custom ports are correct
+          assert:
+            that: 
+              - https_port_test.rc == 0
+              - http_port_test.rc == 0
+            success_msg: "✅ Custom ports test PASSED"
+            fail_msg: "❌ Custom ports test FAILED"
+            
+        - name: Cleanup ports config
+          file: 
+            path: /tmp/nginx_ports.conf 
+            state: absent
+
+    # Test 5: SSL Paths
+    - name: Test custom SSL paths
+      block:
+        - name: Set custom SSL path variables
+          set_fact:
+            nginx_reverse_proxy_ssl_certificate: "/custom/ssl/cert.pem"
+            nginx_reverse_proxy_ssl_certificate_key: "/custom/ssl/key.pem"
+            nginx_reverse_proxy_ssl_dhparam: "/custom/ssl/dhparam.pem"
+        - name: Generate configuration with custom SSL paths
+          template:
+            src: templates/reverse_proxy.conf.j2
+            dest: /tmp/nginx_ssl.conf
+            mode: '0644'
+            
+        - name: Check SSL certificate path
+          command: grep -q "ssl_certificate /custom/ssl/cert.pem" /tmp/nginx_ssl.conf
+          changed_when: false
+          register: ssl_cert_test
+          
+        - name: Check SSL key path
+          command: grep -q "ssl_certificate_key /custom/ssl/key.pem" /tmp/nginx_ssl.conf
+          changed_when: false
+          register: ssl_key_test
+          
+        - name: Check SSL dhparam path
+          command: grep -q "ssl_dhparam /custom/ssl/dhparam.pem" /tmp/nginx_ssl.conf
+          changed_when: false
+          register: ssl_dhparam_test
+          
+        - name: Assert custom SSL paths are correct
+          assert:
+            that: 
+              - ssl_cert_test.rc == 0
+              - ssl_key_test.rc == 0
+              - ssl_dhparam_test.rc == 0
+            success_msg: "✅ Custom SSL paths test PASSED"
+            fail_msg: "❌ Custom SSL paths test FAILED"
+            
+        - name: Cleanup SSL config
+          file: 
+            path: /tmp/nginx_ssl.conf 
+            state: absent
+
+    - name: Display final test results
+      debug:
+        msg: |
+          🎉 ALL LOCAL TESTS COMPLETED SUCCESSFULLY! 🎉
+          
+          ✅ Default configuration
+          ✅ Custom backend
+          ✅ Security headers toggle
+          ✅ Custom ports
+          ✅ Custom SSL paths
+          
+          Your nginx reverse proxy role is working perfectly!

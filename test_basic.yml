@@ -1,0 +1,36 @@
+---
+- hosts: localhost
+  connection: local
+  gather_facts: true
+  become: false
+  
+  pre_tasks:
+    - name: Include role defaults
+      include_vars: defaults/main.yml
+
+  tasks:
+    - name: Validate template rendering
+      template:
+        src: templates/reverse_proxy.conf.j2
+        dest: /tmp/nginx_test.conf
+        mode: '0644'
+      register: template_result
+
+    - name: Display success
+      debug:
+        msg: "✅ Template validation successful!"
+      when: template_result is succeeded
+
+    - name: Show generated config sample
+      shell: head -n 10 /tmp/nginx_test.conf
+      register: config_sample
+      changed_when: false
+
+    - name: Display config sample
+      debug:
+        msg: "Generated config preview:\n{{ config_sample.stdout }}"
+
+    - name: Cleanup
+      file:
+        path: /tmp/nginx_test.conf
+        state: absent
