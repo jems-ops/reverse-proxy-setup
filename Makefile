@@ -2,7 +2,7 @@
 # Author: Jimi
 # Description: Easy-to-use commands for testing and managing the nginx reverse proxy role
 
-.PHONY: help test test-basic test-comprehensive lint syntax clean install dev-setup molecule-syntax molecule-create molecule-destroy molecule-test check-deps list-targets
+.PHONY: help test test-basic test-comprehensive lint syntax clean install dev-setup molecule-syntax molecule-create molecule-destroy molecule-test check-deps list-targets playbook-dry-run playbook-deploy playbook-deploy-test
 
 # Default target
 .DEFAULT_GOAL := help
@@ -244,6 +244,19 @@ diagnose: ## Diagnose common issues with Ansible environment
 	@echo "• If you see version mismatch errors, run: make ansible-fix"
 	@echo "• If ansible-lint fails, try: pip install --upgrade ansible-lint"
 	@echo "• If using conda/anaconda, consider using: conda install ansible"
+
+##@ Playbooks
+playbook-dry-run: ## Run playbook dry-run test with localhost IP
+	@echo "$(CYAN)🧪 Running playbook dry-run test with localhost IP...$(RESET)"
+	@cd playbooks && ansible-playbook --check --diff -v -i inventories/localhost-test deploy-nginx-proxy.yml -e "ansible_become=false"
+
+playbook-deploy: ## Deploy nginx reverse proxy with playbook
+	@echo "$(CYAN)🚀 Deploying nginx reverse proxy with playbook...$(RESET)"
+	@cd playbooks && ansible-playbook -i inventories/localhost deploy-nginx-proxy.yml --ask-become-pass
+
+playbook-deploy-test: ## Deploy nginx reverse proxy in test mode (no sudo)
+	@echo "$(CYAN)🧪 Deploying nginx reverse proxy in test mode...$(RESET)"
+	@cd playbooks && ansible-playbook -i inventories/localhost-test deploy-nginx-proxy.yml -e "ansible_become=false nginx_reverse_proxy_test_mode=true"
 
 ##@ Utilities
 clean: ## Clean up temporary files and containers

@@ -1,0 +1,13 @@
+---
+# Local testing environment variables
+nginx_reverse_proxy_domain: localhost
+nginx_reverse_proxy_ssl_cert_path: /tmp/nginx-selfsigned.crt
+nginx_reverse_proxy_ssl_key_path: /tmp/nginx-selfsigned.key
+nginx_reverse_proxy_backend_url: https://httpbin.org
+nginx_reverse_proxy_backend_port: 80
+nginx_reverse_proxy_http_port: 8080
+nginx_reverse_proxy_https_port: 8443
+
+# Testing configuration
+nginx_reverse_proxy_generate_ssl: true
+nginx_reverse_proxy_test_mode: true
