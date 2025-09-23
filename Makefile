@@ -2,7 +2,7 @@
 # Author: Jimi
 # Description: Easy-to-use commands for testing and managing the nginx reverse proxy role
 
-.PHONY: help test test-basic test-comprehensive lint syntax clean install dev-setup molecule-syntax molecule-create molecule-destroy molecule-test check-deps list-targets playbook-dry-run playbook-deploy playbook-deploy-test
+.PHONY: help test test-basic test-comprehensive lint syntax clean install dev-setup molecule-syntax molecule-create molecule-destroy molecule-test check-deps list-targets playbook-dry-run playbook-deploy playbook-deploy-test playbook-no-sudo
 
 # Default target
 .DEFAULT_GOAL := help
@@ -257,6 +257,10 @@ playbook-deploy: ## Deploy nginx reverse proxy with playbook
 playbook-deploy-test: ## Deploy nginx reverse proxy in test mode (no sudo)
 	@echo "$(CYAN)🧪 Deploying nginx reverse proxy in test mode...$(RESET)"
 	@cd playbooks && ansible-playbook -i inventories/localhost-test deploy-nginx-proxy.yml -e "ansible_become=false nginx_reverse_proxy_test_mode=true"
+
+playbook-no-sudo: ## Run playbook that never attempts sudo (guaranteed no password prompt)
+	@echo "$(CYAN)🚫 Running playbook with no sudo access...$(RESET)"
+	@cd playbooks && ansible-playbook --check --diff -v -i inventories/localhost-test deploy-nginx-proxy-no-sudo.yml
 
 ##@ Utilities
 clean: ## Clean up temporary files and containers

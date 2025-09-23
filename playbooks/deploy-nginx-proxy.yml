@@ -1,7 +1,7 @@
 ---
 - name: Deploy Nginx Reverse Proxy
   hosts: proxy_servers
-  become: yes
+  become: "{{ ansible_become | default(true) }}"
   gather_facts: yes
   
   vars:

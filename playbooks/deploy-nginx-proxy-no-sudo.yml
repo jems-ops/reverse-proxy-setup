@@ -1,0 +1,59 @@
+---
+- name: Deploy Nginx Reverse Proxy (Test Mode - No Sudo)
+  hosts: proxy_servers
+  become: false
+  gather_facts: yes
+  
+  vars:
+    # Playbook specific variables
+    playbook_name: "Nginx Reverse Proxy Deployment (Test Mode)"
+    deployment_timestamp: "{{ ansible_date_time.iso8601 }}"
+    # Force test mode
+    nginx_reverse_proxy_test_mode: true
+    
+  pre_tasks:
+    - name: Display deployment information
+      debug:
+        msg: |
+          🧪 Starting {{ playbook_name }}
+          📅 Deployment time: {{ deployment_timestamp }}
+          🖥️  Target host: {{ inventory_hostname }}
+          🌐 Backend: {{ nginx_reverse_proxy_backend_url }}:{{ nginx_reverse_proxy_backend_port }}
+          🔗 HTTP Port: {{ nginx_reverse_proxy_http_port }}
+          🔒 HTTPS Port: {{ nginx_reverse_proxy_https_port }}
+          ⚠️  No sudo access - running in test-only mode
+
+    - name: Check if we're running in test mode
+      debug:
+        msg: "🧪 Running in TEST MODE - SSL certificates will be self-signed, no system packages installed"
+
+  roles:
+    - role: jimi.nginx_reverse_proxy
+      tags:
+        - nginx
+        - proxy
+        - ssl
+
+  post_tasks:
+    - name: Display configuration summary
+      debug:
+        msg: |
+          ✅ Nginx Reverse Proxy Test Configuration Complete!
+          
+          📋 Configuration Summary:
+          • Domain: {{ nginx_reverse_proxy_domain }}
+          • HTTP Port: {{ nginx_reverse_proxy_http_port }} (redirects to HTTPS)
+          • HTTPS Port: {{ nginx_reverse_proxy_https_port }}
+          • Backend: {{ nginx_reverse_proxy_backend_url }}:{{ nginx_reverse_proxy_backend_port }}
+          • SSL Certificate: {{ nginx_reverse_proxy_ssl_cert_path }}
+          • SSL Private Key: {{ nginx_reverse_proxy_ssl_key_path }}
+          
+          🧪 Test Commands:
+          • curl -I http://{{ nginx_reverse_proxy_domain }}:{{ nginx_reverse_proxy_http_port }}
+          • curl -k -I https://{{ nginx_reverse_proxy_domain }}:{{ nginx_reverse_proxy_https_port }}
+          
+          🌐 Browser Test:
+          • Open: http://{{ nginx_reverse_proxy_domain }}:{{ nginx_reverse_proxy_http_port }}
+          • Should redirect to: https://{{ nginx_reverse_proxy_domain }}:{{ nginx_reverse_proxy_https_port }}
+          
+          ⚠️  Note: This is a test-only configuration. For production deployment, use the main playbook with sudo privileges.

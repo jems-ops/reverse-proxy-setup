@@ -24,15 +24,19 @@ playbooks/
 
 | Command | Description |
 |---------|-------------|
-| `make playbook-dry-run` | Run playbook dry-run test with localhost IP (no changes made) |
+| `make playbook-dry-run` | Run playbook dry-run test with localhost IP (no password prompt) |
+| `make playbook-no-sudo` | Run playbook that never attempts sudo (guaranteed no password prompt) |
 | `make playbook-deploy` | Deploy nginx reverse proxy with full sudo privileges |
 | `make playbook-deploy-test` | Deploy in test mode without requiring sudo |
 
 ### Direct Ansible Commands
 
 ```bash
-# Dry-run test (no changes made)
+# Dry-run test (no changes made, no password prompt)
 cd playbooks && ansible-playbook --check --diff -v -i inventories/localhost-test deploy-nginx-proxy.yml -e "ansible_become=false"
+
+# No-sudo test (guaranteed no password prompt)
+cd playbooks && ansible-playbook --check --diff -v -i inventories/localhost-test deploy-nginx-proxy-no-sudo.yml
 
 # Production deployment (requires sudo password)
 cd playbooks && ansible-playbook -i inventories/localhost deploy-nginx-proxy.yml --ask-become-pass
@@ -160,6 +164,33 @@ cd playbooks && ansible-playbook -i inventories/localhost-test deploy-nginx-prox
 3. **Sudo Requirements**: Production deployment requires sudo access
    - Use `--ask-become-pass` for interactive password entry
    - Consider SSH key-based sudo for automation
+
+## 🔐 Password Prompt Solutions
+
+If you're getting prompted for a become password when you don't want to:
+
+### Option 1: Use the No-Sudo Playbook
+```bash
+make playbook-no-sudo
+```
+This playbook is hardcoded with `become: false` and will never attempt sudo.
+
+### Option 2: Use the Test Inventory
+```bash
+make playbook-dry-run
+```
+This uses the `localhost-test` inventory which has `ansible_become=no`.
+
+### Option 3: Override with Extra Variables
+```bash
+cd playbooks && ansible-playbook --check -i inventories/localhost deploy-nginx-proxy.yml -e "ansible_become=false"
+```
+
+### Why This Happens
+- The main playbook uses `become: "{{ ansible_become | default(true) }}"`
+- This allows conditional sudo based on inventory or extra variables
+- Production inventory sets `ansible_become=yes` by default
+- Test inventory sets `ansible_become=no` by default
 
 ## 🎯 Next Steps
 
