@@ -1,0 +1,107 @@
+---
+- name: Update apt package cache
+  apt:
+    update_cache: yes
+    cache_valid_time: 3600
+  when: ansible_os_family == "Debian"
+
+- name: Install required packages
+  package:
+    name:
+      - nginx
+      - certbot
+      - python3-certbot-nginx
+      - ufw
+    state: present
+
+- name: Configure firewall - Allow HTTP
+  ufw:
+    rule: allow
+    port: '80'
+    proto: tcp
+
+- name: Configure firewall - Allow HTTPS
+  ufw:
+    rule: allow
+    port: '443'
+    proto: tcp
+
+- name: Configure firewall - Allow SSH
+  ufw:
+    rule: allow
+    port: '22'
+    proto: tcp
+
+- name: Enable UFW firewall
+  ufw:
+    state: enabled
+    policy: deny
+    direction: incoming
+
+- name: Create nginx configuration for SonarQube
+  template:
+    src: sonar_nginx.conf.j2
+    dest: "/etc/nginx/sites-available/{{ proxy_domain }}"
+    owner: root
+    group: root
+    mode: '0644'
+  notify: restart nginx
+
+- name: Enable nginx site
+  file:
+    src: "/etc/nginx/sites-available/{{ proxy_domain }}"
+    dest: "/etc/nginx/sites-enabled/{{ proxy_domain }}"
+    state: link
+  notify: restart nginx
+
+- name: Remove default nginx site
+  file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: restart nginx
+
+- name: Create SSL directory for self-signed certificates
+  file:
+    path: /etc/nginx/ssl
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+  when: not use_letsencrypt | default(true)
+
+- name: Generate self-signed SSL certificate
+  command: >
+    openssl req -x509 -nodes -days 365 -newkey rsa:2048
+    -keyout /etc/nginx/ssl/{{ proxy_domain }}.key
+    -out /etc/nginx/ssl/{{ proxy_domain }}.crt
+    -subj "/C=US/ST=CA/L=San Francisco/O=Test Org/OU=IT/CN={{ proxy_domain }}"
+  args:
+    creates: /etc/nginx/ssl/{{ proxy_domain }}.crt
+  when: not use_letsencrypt | default(true)
+
+- name: Set permissions on SSL certificate files
+  file:
+    path: "{{ item }}"
+    owner: root
+    group: root
+    mode: '0600'
+  loop:
+    - "/etc/nginx/ssl/{{ proxy_domain }}.key"
+    - "/etc/nginx/ssl/{{ proxy_domain }}.crt"
+  when: not use_letsencrypt | default(true)
+
+- name: Start and enable nginx
+  systemd:
+    name: nginx
+    state: started
+    enabled: yes
+
+- name: Test nginx configuration
+  command: nginx -t
+  register: nginx_test
+  failed_when: nginx_test.rc != 0
+
+- name: Reload nginx
+  systemd:
+    name: nginx
+    state: reloaded

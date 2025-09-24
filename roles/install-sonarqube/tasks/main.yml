@@ -1,0 +1,115 @@
+---
+- name: Install Java 17 (required for SonarQube)
+  package:
+    name: "{{ 'openjdk-17-jdk' if ansible_os_family == 'Debian' else 'java-17-openjdk' }}"
+    state: present
+
+- name: Create SonarQube group
+  group:
+    name: "{{ sonarqube_group }}"
+    state: present
+
+- name: Create SonarQube user
+  user:
+    name: "{{ sonarqube_user }}"
+    group: "{{ sonarqube_group }}"
+    home: "{{ sonarqube_home }}"
+    shell: /bin/bash
+    system: yes
+    create_home: no
+
+- name: Set system limits for SonarQube
+  pam_limits:
+    domain: "{{ sonarqube_user }}"
+    limit_type: "{{ item.limit_type }}"
+    limit_item: "{{ item.limit_item }}"
+    value: "{{ item.value }}"
+  loop:
+    - { limit_type: 'soft', limit_item: 'nofile', value: '{{ sonarqube_max_file_descriptors }}' }
+    - { limit_type: 'hard', limit_item: 'nofile', value: '{{ sonarqube_max_file_descriptors }}' }
+    - { limit_type: 'soft', limit_item: 'nproc', value: '4096' }
+    - { limit_type: 'hard', limit_item: 'nproc', value: '4096' }
+
+- name: Set vm.max_map_count for Elasticsearch
+  sysctl:
+    name: vm.max_map_count
+    value: "{{ sonarqube_max_map_count }}"
+    state: present
+    reload: yes
+
+- name: Create SonarQube installation directory
+  file:
+    path: "{{ sonarqube_home }}"
+    state: directory
+    owner: "{{ sonarqube_user }}"
+    group: "{{ sonarqube_group }}"
+    mode: '0755'
+
+- name: Check if SonarQube is already installed
+  stat:
+    path: "{{ sonarqube_home }}/bin"
+  register: sonarqube_installed
+
+- name: Download SonarQube
+  get_url:
+    url: "{{ sonarqube_download_url }}/sonarqube-{{ sonarqube_version }}.zip"
+    dest: "/tmp/sonarqube-{{ sonarqube_version }}.zip"
+    mode: '0644'
+  when: not sonarqube_installed.stat.exists
+
+- name: Install unzip
+  package:
+    name: unzip
+    state: present
+  when: not sonarqube_installed.stat.exists
+
+- name: Extract SonarQube
+  unarchive:
+    src: "/tmp/sonarqube-{{ sonarqube_version }}.zip"
+    dest: /tmp
+    remote_src: yes
+  when: not sonarqube_installed.stat.exists
+
+- name: Move SonarQube to installation directory
+  shell: "cp -r /tmp/sonarqube-{{ sonarqube_version }}/* {{ sonarqube_home }}/"
+  when: not sonarqube_installed.stat.exists
+
+- name: Set ownership of SonarQube directory
+  file:
+    path: "{{ sonarqube_home }}"
+    owner: "{{ sonarqube_user }}"
+    group: "{{ sonarqube_group }}"
+    recurse: yes
+
+- name: Create SonarQube configuration
+  template:
+    src: sonar.properties.j2
+    dest: "{{ sonarqube_home }}/conf/sonar.properties"
+    owner: "{{ sonarqube_user }}"
+    group: "{{ sonarqube_group }}"
+    mode: '0644'
+  notify: restart sonarqube
+
+- name: Create SonarQube systemd service
+  template:
+    src: sonarqube.service.j2
+    dest: /etc/systemd/system/sonarqube.service
+    mode: '0644'
+  notify:
+    - reload systemd
+    - restart sonarqube
+
+- name: Enable and start SonarQube service
+  systemd:
+    name: sonarqube
+    enabled: yes
+    state: started
+    daemon_reload: yes
+
+- name: Clean up downloaded files
+  file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "/tmp/sonarqube-{{ sonarqube_version }}.zip"
+    - "/tmp/sonarqube-{{ sonarqube_version }}"

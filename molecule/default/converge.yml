@@ -4,7 +4,21 @@
   become: true
   gather_facts: true
 
+  vars:
+    # Default test configuration
+    proxy_pass_url: "http://127.0.0.1:8080"
+    server_name: "{{ ansible_hostname }}"
+    # SSL certificate paths - ensure consistency between roles
+    ssl_certificate_path: "/etc/nginx/ssl/{{ inventory_hostname }}.crt"
+    ssl_private_key_path: "/etc/nginx/ssl/{{ inventory_hostname }}.key"
+    proxy_ssl_certificate_path: "/etc/nginx/ssl/{{ inventory_hostname }}.crt"
+    proxy_ssl_private_key_path: "/etc/nginx/ssl/{{ inventory_hostname }}.key"
+
   tasks:
-    - name: Include nginx reverse proxy role
+    - name: Include SSL setup role
       ansible.builtin.include_role:
-        name: nginx_reverse_proxy
+        name: setup-ssl-selfsigned
+
+    - name: Include reverse proxy setup role
+      ansible.builtin.include_role:
+        name: setup-reverse-proxy

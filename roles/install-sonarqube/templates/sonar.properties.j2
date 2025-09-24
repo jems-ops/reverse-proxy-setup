@@ -1,0 +1,32 @@
+# SonarQube Configuration
+# {{ ansible_managed }}
+
+# Database
+sonar.jdbc.username={{ sonarqube_db_username }}
+sonar.jdbc.password={{ sonarqube_db_password }}
+{% if sonarqube_db_type == 'postgresql' %}
+sonar.jdbc.url=jdbc:postgresql://{{ sonarqube_db_host }}:{{ sonarqube_db_port }}/{{ sonarqube_db_name }}
+{% elif sonarqube_db_type == 'mysql' %}
+sonar.jdbc.url=jdbc:mysql://{{ sonarqube_db_host }}:{{ sonarqube_db_port }}/{{ sonarqube_db_name }}?useUnicode=true&characterEncoding=utf8&rewriteBatchedStatements=true&useConfigs=maxPerformance
+{% else %}
+# Using H2 embedded database (for development only)
+{% endif %}
+
+# Web server
+sonar.web.host={{ sonarqube_host }}
+sonar.web.port={{ sonarqube_port }}
+sonar.web.context=
+
+# JVM Options
+sonar.ce.javaOpts={{ sonarqube_java_opts }}
+sonar.web.javaOpts={{ sonarqube_java_opts }}
+
+# Elasticsearch
+sonar.search.javaOpts=-Xmx1024m -Xms1024m -XX:MaxDirectMemorySize=256m -XX:+HeapDumpOnOutOfMemoryError
+
+# Update Center
+sonar.updatecenter.activate=true
+
+# Logging
+sonar.log.level=INFO
+sonar.path.logs=logs

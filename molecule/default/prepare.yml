@@ -1,19 +1,54 @@
 ---
-- name: Prepare
-  hosts: all
+- name: Prepare Rocky Linux systems
+  hosts: rockylinux9
   gather_facts: false
   become: true
 
   tasks:
-    - name: Install python and basic dependencies
+    - name: Install nginx and dependencies on Rocky Linux
       ansible.builtin.raw: |
-        dnf update -y && dnf install -y python3 python3-pip procps-ng systemd
+        dnf install -y epel-release && dnf install -y nginx openssl
       changed_when: true
 
-    - name: Gather facts after python installation
+    - name: Gather facts after package installation
       ansible.builtin.setup:
 
-    - name: Start systemd
-      ansible.builtin.command: /usr/sbin/init
-      changed_when: false
+- name: Prepare Ubuntu systems
+  hosts: ubuntu22
+  gather_facts: false
+  become: true
+
+  tasks:
+    - name: Install nginx and dependencies on Ubuntu
+      ansible.builtin.raw: |
+        export DEBIAN_FRONTEND=noninteractive && 
+        apt-get update && 
+        apt-get install -y nginx openssl
+      changed_when: true
+
+    - name: Gather facts after package installation
+      ansible.builtin.setup:
+
+- name: Common preparation tasks
+  hosts: all
+  gather_facts: true
+  become: true
+
+  tasks:
+    - name: Ensure nginx directories exist
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: '0755'
+      loop:
+        - /etc/nginx/conf.d
+        - /etc/nginx/tls
+        - /var/log/nginx
+
+    - name: Enable nginx service
+      ansible.builtin.systemd:
+        daemon_reload: true
+        name: nginx
+        enabled: true
+        state: started
       failed_when: false

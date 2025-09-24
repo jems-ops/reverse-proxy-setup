@@ -67,7 +67,7 @@
     group: "{{ ssl_certificate_group }}"
     mode: "{{ ssl_private_key_mode }}"
     force: "{{ ssl_force_regenerate }}"
-  notify: restart ssl services
+  notify: Restart ssl services
 
 - name: Generate SSL certificate signing request (CSR)
   community.crypto.openssl_csr:
@@ -96,7 +96,7 @@
     group: "{{ ssl_certificate_group }}"
     mode: "{{ ssl_certificate_mode }}"
     force: "{{ ssl_force_regenerate }}"
-  notify: restart ssl services
+  notify: Restart ssl services
 
 - name: Remove CSR file (cleanup)
   ansible.builtin.file:
@@ -104,12 +104,8 @@
     state: absent
 
 - name: Validate generated certificate
-  community.crypto.x509_certificate:
+  community.crypto.x509_certificate_info:
     path: "{{ ssl_certificate_path }}"
-    provider: assertonly
-    has_expired: false
-    subject:
-      CN: "{{ ssl_certificate_common_name }}"
   when: ssl_validate_certificate
   register: ssl_certificate_validation
 

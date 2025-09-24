@@ -1,0 +1,30 @@
+---
+# SonarQube Installation Role Defaults
+
+# SonarQube Version
+sonarqube_version: "10.7.0.96327"
+sonarqube_download_url: "https://binaries.sonarsource.com/Distribution/sonarqube"
+
+# Installation Paths
+sonarqube_home: "/opt/sonarqube"
+sonarqube_user: "sonarqube"
+sonarqube_group: "sonarqube"
+
+# Service Configuration
+sonarqube_port: 9000
+sonarqube_host: "0.0.0.0"
+
+# Database Configuration (using H2 by default for development)
+sonarqube_db_type: "h2"
+sonarqube_db_host: "localhost"
+sonarqube_db_port: 5432
+sonarqube_db_name: "sonarqube"
+sonarqube_db_username: "sonarqube"
+sonarqube_db_password: "sonarqube"
+
+# Java Configuration
+sonarqube_java_opts: "-Xmx2048m -Xms1024m"
+
+# System Configuration
+sonarqube_max_map_count: 524288
+sonarqube_max_file_descriptors: 131072

@@ -1,0 +1,6 @@
+---
+# SonarQube Reverse Proxy Configuration Defaults
+proxy_domain: "{{ sonarqube_domain | default('sonar.local') }}"
+backend_url: "{{ sonarqube_backend_url | default('http://192.168.201.10') }}"
+backend_port: "{{ sonarqube_backend_port | default(9000) }}"
+use_letsencrypt: false

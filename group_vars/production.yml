@@ -1,0 +1,61 @@
+---
+# Production environment variables
+# These override the defaults in all.yml for production deployment
+
+# Production Environment Configuration
+nginx_reverse_proxy_server_name: "api.company.com"
+nginx_reverse_proxy_backend_host: "internal-api.company.com"
+nginx_reverse_proxy_backend_port: 8080
+nginx_reverse_proxy_backend_protocol: "https"
+
+# Standard production ports
+nginx_reverse_proxy_listen_port_http: 80
+nginx_reverse_proxy_listen_port_https: 443
+
+# Production SSL Configuration (use real certificates)
+nginx_reverse_proxy_ssl_certificate: "/etc/ssl/certs/company.crt"
+nginx_reverse_proxy_ssl_certificate_key: "/etc/ssl/private/company.key"
+nginx_reverse_proxy_ssl_dhparam: "/etc/ssl/private/dhparam.pem"
+
+# Enhanced SSL Security for Production
+nginx_reverse_proxy_ssl_protocols: "TLSv1.2 TLSv1.3"
+nginx_reverse_proxy_ssl_ciphers: "ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:DHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES256-GCM-SHA384"
+
+# Production Security Headers
+nginx_reverse_proxy_security_headers_enabled: true
+nginx_reverse_proxy_hsts_max_age: 31536000
+nginx_reverse_proxy_hsts_include_subdomains: true
+
+# Enhanced Security for Production
+enable_firewall: true
+fail2ban_enabled: true
+ssh_port: 2222  # Non-standard SSH port
+
+# Production Performance Settings
+nginx_worker_processes: "auto"
+nginx_worker_connections: 2048
+nginx_keepalive_timeout: 30
+nginx_reverse_proxy_client_max_body_size: "50m"
+
+# Production Proxy Timeouts (more conservative)
+nginx_reverse_proxy_connect_timeout: "30s"
+nginx_reverse_proxy_send_timeout: "30s"
+nginx_reverse_proxy_read_timeout: "60s"
+
+# Production Logging (less verbose)
+nginx_reverse_proxy_log_level: "error"
+nginx_reverse_proxy_access_log: "/var/log/nginx/proxy_access.log"
+nginx_reverse_proxy_error_log: "/var/log/nginx/proxy_error.log"
+
+# Production Settings
+debug_mode: false
+nginx_reverse_proxy_test_mode: false
+
+# Jenkins Production Configuration
+jenkins_java_options: "-Djava.awt.headless=true -Xmx2048m -XX:+UseG1GC"
+jenkins_admin_username: "{{ vault_jenkins_admin_username }}"
+jenkins_admin_password: "{{ vault_jenkins_admin_password }}"
+
+# SonarQube Production Configuration  
+sonarqube_home: "/opt/sonarqube"
+sonarqube_port: 9000

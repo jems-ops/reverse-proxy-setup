@@ -1,0 +1,22 @@
+---
+galaxy_info:
+  author: Jimi
+  description: Install and configure SonarQube
+  company: Leena Cloud Solutions
+  license: MIT
+  min_ansible_version: 2.9
+  platforms:
+    - name: Ubuntu
+      versions:
+        - focal
+        - jammy
+    - name: CentOS
+      versions:
+        - 7
+        - 8
+  galaxy_tags:
+    - sonarqube
+    - code-quality
+    - static-analysis
+
+dependencies: []

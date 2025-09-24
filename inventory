@@ -1,0 +1,103 @@
+# Ansible Inventory File
+# This file defines all hosts and groups for the nginx reverse proxy project
+
+# =============================================================================
+# LOCAL ENVIRONMENT
+# =============================================================================
+[local]
+127.0.0.1 ansible_connection=local ansible_python_interpreter=python3
+
+[localhost]
+127.0.0.1 ansible_connection=local
+
+# =============================================================================
+# VAGRANT ENVIRONMENT  
+# =============================================================================
+[vagrant_jenkins]
+192.168.201.11 ansible_host=192.168.201.11 server_name=node01
+
+[vagrant_proxy] 
+192.168.201.12 ansible_host=192.168.201.12 server_name=node02
+
+[vagrant_sonar]
+192.168.201.10 ansible_host=192.168.201.10 server_name=node03
+
+# =============================================================================
+# PRODUCTION ENVIRONMENT (EXAMPLE - UPDATE WITH YOUR SERVERS)
+# =============================================================================
+[production_proxy]
+# proxy1.company.com ansible_host=10.0.1.10
+# proxy2.company.com ansible_host=10.0.1.11
+
+[production_jenkins]
+# jenkins.company.com ansible_host=10.0.1.20
+
+[production_sonar]
+# sonar.company.com ansible_host=10.0.1.30
+
+# =============================================================================
+# LOGICAL GROUPS
+# =============================================================================
+[proxy_servers:children]
+local
+vagrant_proxy
+production_proxy
+
+[jenkins_servers:children]
+vagrant_jenkins
+production_jenkins
+
+[sonarqube_servers:children]
+vagrant_sonar
+production_sonar
+
+[vagrant:children]
+vagrant_jenkins
+vagrant_proxy
+vagrant_sonar
+
+[production:children]
+production_proxy
+production_jenkins
+production_sonar
+
+# =============================================================================
+# GROUP VARIABLES
+# =============================================================================
+
+# Local environment variables
+[local:vars]
+ansible_user=jimi
+ansible_become=yes
+ansible_become_method=sudo
+
+# Vagrant environment variables
+[vagrant:vars]
+ansible_user=vagrant
+ansible_ssh_pass=vagrant
+ansible_become=yes
+ansible_become_method=sudo
+ansible_become_pass=vagrant
+ansible_ssh_common_args='-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+ansible_ssh_extra_args='-o StrictHostKeyChecking=no'
+
+# Production environment variables (update as needed)
+[production:vars]
+ansible_user=deploy
+ansible_become=yes
+ansible_become_method=sudo
+ansible_ssh_common_args='-o StrictHostKeyChecking=no'
+
+# Common variables for all hosts
+[all:vars]
+# Python interpreter
+ansible_python_interpreter=/usr/bin/python3
+
+# Connection settings
+ansible_ssh_pipelining=True
+ansible_ssh_timeout=30
+
+# Gathering settings
+gather_timeout=30
+fact_caching=memory
+fact_caching_timeout=3600

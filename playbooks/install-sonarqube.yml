@@ -1,0 +1,7 @@
+---
+- name: Install SonarQube
+  hosts: sonarqube_servers
+  become: yes
+  
+  roles:
+    - role: install-sonarqube

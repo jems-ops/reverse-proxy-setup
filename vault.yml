@@ -1,0 +1,59 @@
+# Ansible Vault File
+# This file contains encrypted sensitive variables
+# 
+# To edit this file, use: ansible-vault edit vault.yml
+# To view this file, use: ansible-vault view vault.yml
+# To encrypt this file, use: ansible-vault encrypt vault.yml
+# To decrypt this file, use: ansible-vault decrypt vault.yml
+#
+# NOTE: This file should be encrypted before committing to version control
+#       Currently in plain text for setup - encrypt it after configuration
+
+---
+# Production Database Credentials
+vault_db_username: "app_user"
+vault_db_password: "secure_password_here"
+vault_db_host: "production-db.company.com"
+vault_db_port: 5432
+
+# Production Jenkins Credentials
+vault_jenkins_admin_username: "admin"
+vault_jenkins_admin_password: "super_secure_jenkins_password"
+vault_jenkins_api_token: "jenkins_api_token_here"
+
+# Production SonarQube Credentials
+vault_sonarqube_admin_username: "admin"
+vault_sonarqube_admin_password: "secure_sonar_password"
+vault_sonarqube_db_username: "sonar"
+vault_sonarqube_db_password: "sonar_db_password"
+
+# SSL Certificate Passwords (if certificates are password protected)
+vault_ssl_key_password: "ssl_key_password_here"
+vault_ssl_keystore_password: "keystore_password_here"
+
+# API Keys and Tokens
+vault_monitoring_api_key: "monitoring_api_key_here"
+vault_notification_webhook_url: "https://hooks.slack.com/services/your/webhook/url"
+
+# LDAP/Active Directory Credentials (if used)
+vault_ldap_bind_dn: "cn=ansible,ou=service,dc=company,dc=com"
+vault_ldap_bind_password: "ldap_service_password"
+
+# Cloud Provider Credentials (if deploying to cloud)
+vault_aws_access_key: "AKIAIOSFODNN7EXAMPLE"
+vault_aws_secret_key: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+vault_aws_region: "us-west-2"
+
+# Email Configuration for Notifications
+vault_smtp_username: "notifications@company.com"
+vault_smtp_password: "email_password_here"
+vault_smtp_server: "smtp.company.com"
+vault_smtp_port: 587
+
+# Additional Production Secrets
+vault_backup_encryption_key: "backup_encryption_key_here"
+vault_monitoring_password: "monitoring_dashboard_password"
+
+# Custom Application Secrets
+vault_app_secret_key: "application_secret_key_here"
+vault_session_secret: "session_encryption_secret_here"

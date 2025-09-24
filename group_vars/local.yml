@@ -1,0 +1,45 @@
+---
+# Local testing environment variables
+# These override the defaults in all.yml for local development
+
+# Local Environment Overrides
+nginx_reverse_proxy_server_name: "localhost"
+nginx_reverse_proxy_backend_host: "127.0.0.1"
+nginx_reverse_proxy_backend_port: 3000
+nginx_reverse_proxy_backend_protocol: "http"
+
+# Use non-standard ports for local testing to avoid conflicts
+nginx_reverse_proxy_listen_port_http: 8080
+nginx_reverse_proxy_listen_port_https: 8443
+
+# Local SSL Configuration
+nginx_reverse_proxy_ssl_certificate: "/tmp/nginx-selfsigned.crt"
+nginx_reverse_proxy_ssl_certificate_key: "/tmp/nginx-selfsigned.key"
+nginx_reverse_proxy_ssl_dhparam: "/tmp/dhparam.pem"
+
+# Local Testing Settings
+nginx_reverse_proxy_generate_ssl: true
+nginx_reverse_proxy_test_mode: true
+debug_mode: true
+nginx_reverse_proxy_log_level: "info"
+
+# Disable security features for local testing
+nginx_reverse_proxy_security_headers_enabled: false
+enable_firewall: false
+fail2ban_enabled: false
+
+# Local SSL Certificate Settings
+ssl_country: "US"
+ssl_state: "CA"
+ssl_city: "Local"
+ssl_organization: "Local Development"
+ssl_organizational_unit: "Dev Team"
+
+# Performance settings for local development
+nginx_reverse_proxy_client_max_body_size: "50m"
+nginx_worker_processes: 1
+nginx_worker_connections: 512
+
+# Local logging
+nginx_reverse_proxy_access_log: "/tmp/nginx_proxy_access.log"
+nginx_reverse_proxy_error_log: "/tmp/nginx_proxy_error.log"

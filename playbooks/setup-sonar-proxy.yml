@@ -1,0 +1,7 @@
+---
+- name: Setup SonarQube Proxy
+  hosts: proxy_servers
+  become: yes
+  
+  roles:
+    - role: setup-sonar-proxy
