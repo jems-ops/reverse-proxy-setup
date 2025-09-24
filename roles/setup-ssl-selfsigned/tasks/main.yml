@@ -2,24 +2,24 @@
 # Generate self-signed SSL certificates
 
 - name: Display SSL certificate generation information
-  debug:
+  ansible.builtin.debug:
     msg: |
-      🔒 Generating Self-Signed SSL Certificate
-      📅 Generation time: {{ ansible_date_time.iso8601 }}
-      🖥️  Target host: {{ inventory_hostname }}
-      🌐 Domain: {{ ssl_certificate_domain }}
-      🔑 Key Size: {{ ssl_key_size }} bits
-      📅 Valid for: {{ ssl_certificate_days }} days
-      📁 Certificate Path: {{ ssl_certificate_path }}
-      🔐 Private Key Path: {{ ssl_private_key_path }}
+      Generating Self-Signed SSL Certificate
+      Generation time: {{ ansible_date_time.iso8601 }}
+      Target host: {{ inventory_hostname }}
+      Domain: {{ ssl_certificate_domain }}
+      Key Size: {{ ssl_key_size }} bits
+      Valid for: {{ ssl_certificate_days }} days
+      Certificate Path: {{ ssl_certificate_path }}
+      Private Key Path: {{ ssl_private_key_path }}
 
 - name: Install OpenSSL
-  package:
+  ansible.builtin.package:
     name: openssl
     state: present
 
 - name: Create SSL certificate directory
-  file:
+  ansible.builtin.file:
     path: "{{ ssl_certificate_dir }}"
     state: directory
     owner: "{{ ssl_certificate_dir_owner }}"
@@ -27,37 +27,39 @@
     mode: "{{ ssl_certificate_dir_mode }}"
 
 - name: Check if certificate already exists
-  stat:
+  ansible.builtin.stat:
     path: "{{ ssl_certificate_path }}"
   register: ssl_certificate_exists
 
 - name: Check if private key already exists
-  stat:
+  ansible.builtin.stat:
     path: "{{ ssl_private_key_path }}"
   register: ssl_private_key_exists
 
 - name: Backup existing certificate
-  copy:
+  ansible.builtin.copy:
     src: "{{ ssl_certificate_path }}"
     dest: "{{ ssl_certificate_path }}.backup.{{ ansible_date_time.epoch }}"
-    remote_src: yes
-  when: 
+    remote_src: true
+    mode: "0644"
+  when:
     - ssl_backup_existing
     - ssl_certificate_exists.stat.exists
     - ssl_force_regenerate
 
 - name: Backup existing private key
-  copy:
+  ansible.builtin.copy:
     src: "{{ ssl_private_key_path }}"
     dest: "{{ ssl_private_key_path }}.backup.{{ ansible_date_time.epoch }}"
-    remote_src: yes
-  when: 
+    remote_src: true
+    mode: "0600"
+  when:
     - ssl_backup_existing
     - ssl_private_key_exists.stat.exists
     - ssl_force_regenerate
 
 - name: Generate SSL private key
-  openssl_privatekey:
+  community.crypto.openssl_privatekey:
     path: "{{ ssl_private_key_path }}"
     size: "{{ ssl_key_size }}"
     type: "{{ ssl_certificate_algorithm.upper() }}"
@@ -68,7 +70,7 @@
   notify: restart ssl services
 
 - name: Generate SSL certificate signing request (CSR)
-  openssl_csr:
+  community.crypto.openssl_csr:
     path: "{{ ssl_certificate_dir }}/{{ ssl_certificate_domain }}.csr"
     privatekey_path: "{{ ssl_private_key_path }}"
     common_name: "{{ ssl_certificate_common_name }}"
@@ -83,7 +85,7 @@
   register: ssl_csr_generated
 
 - name: Generate self-signed SSL certificate
-  openssl_certificate:
+  community.crypto.x509_certificate:
     path: "{{ ssl_certificate_path }}"
     privatekey_path: "{{ ssl_private_key_path }}"
     csr_path: "{{ ssl_certificate_dir }}/{{ ssl_certificate_domain }}.csr"
@@ -97,12 +99,12 @@
   notify: restart ssl services
 
 - name: Remove CSR file (cleanup)
-  file:
+  ansible.builtin.file:
     path: "{{ ssl_certificate_dir }}/{{ ssl_certificate_domain }}.csr"
     state: absent
 
 - name: Validate generated certificate
-  openssl_certificate:
+  community.crypto.x509_certificate:
     path: "{{ ssl_certificate_path }}"
     provider: assertonly
     has_expired: false
@@ -112,34 +114,34 @@
   register: ssl_certificate_validation
 
 - name: Get certificate information
-  openssl_certificate_info:
+  community.crypto.x509_certificate_info:
     path: "{{ ssl_certificate_path }}"
   register: ssl_certificate_info
 
 - name: Display SSL certificate information
-  debug:
+  ansible.builtin.debug:
     msg: |
-      ✅ SSL Certificate Generated Successfully!
-      
-      📋 Certificate Details:
-      • Common Name: {{ ssl_certificate_info.subject.commonName }}
-      • Valid From: {{ ssl_certificate_info.not_before }}
-      • Valid Until: {{ ssl_certificate_info.not_after }}
-      • Serial Number: {{ ssl_certificate_info.serial_number }}
-      • Signature Algorithm: {{ ssl_certificate_info.signature_algorithm }}
-      • Key Size: {{ ssl_key_size }} bits
-      • Fingerprint (SHA256): {{ ssl_certificate_info.fingerprints.sha256 }}
-      
-      📁 Certificate Files:
-      • Certificate: {{ ssl_certificate_path }}
-      • Private Key: {{ ssl_private_key_path }}
-      
-      🔧 Usage Instructions:
-      • Configure your web server to use these certificate files
-      • Clients will see a security warning (expected for self-signed)
-      • For production, replace with CA-signed certificate
-      
-      ⚠️  Security Note:
-      • Self-signed certificates provide encryption but not identity verification
-      • Browsers will show security warnings
-      • Consider using Let's Encrypt or proper CA certificates for production
+      SSL Certificate Generated Successfully!
+
+      Certificate Details:
+      - Common Name: {{ ssl_certificate_info.subject.commonName }}
+      - Valid From: {{ ssl_certificate_info.not_before }}
+      - Valid Until: {{ ssl_certificate_info.not_after }}
+      - Serial Number: {{ ssl_certificate_info.serial_number }}
+      - Signature Algorithm: {{ ssl_certificate_info.signature_algorithm }}
+      - Key Size: {{ ssl_key_size }} bits
+      - Fingerprint (SHA256): {{ ssl_certificate_info.fingerprints.sha256 }}
+
+      Certificate Files:
+      - Certificate: {{ ssl_certificate_path }}
+      - Private Key: {{ ssl_private_key_path }}
+
+      Usage Instructions:
+      - Configure your web server to use these certificate files
+      - Clients will see a security warning (expected for self-signed)
+      - For production, replace with CA-signed certificate
+
+      Security Note:
+      - Self-signed certificates provide encryption but not identity verification
+      - Browsers will show security warnings
+      - Consider using Let's Encrypt or proper CA certificates for production

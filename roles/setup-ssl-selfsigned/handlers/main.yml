@@ -1,18 +1,26 @@
 ---
 # Handlers for SSL certificate role
 
-- name: restart ssl services
-  systemd:
+- name: Restart ssl services
+  ansible.builtin.service:
     name: "{{ item }}"
     state: restarted
-  loop: "{{ ssl_restart_services }}"
-  when: ssl_restart_services is defined and ssl_restart_services | length > 0
-  ignore_errors: yes
+  loop: "{{ ssl_restart_services | default([]) }}"
+  when: ssl_restart_services | length > 0
+  failed_when: >
+    ssl_restart_services | length > 0
+    and (restart_result is failed)
+  register: restart_result
+  ignore_errors: false
 
-- name: reload ssl services
-  systemd:
+- name: Reload ssl services
+  ansible.builtin.service:
     name: "{{ item }}"
     state: reloaded
-  loop: "{{ ssl_restart_services }}"
-  when: ssl_restart_services is defined and ssl_restart_services | length > 0
-  ignore_errors: yes
+  loop: "{{ ssl_restart_services | default([]) }}"
+  when: ssl_restart_services | length > 0
+  failed_when: >
+    ssl_restart_services | length > 0
+    and (reload_result is failed)
+  register: reload_result
+  ignore_errors: false
