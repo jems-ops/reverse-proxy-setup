@@ -1,0 +1,48 @@
+---
+# Local Test Inventory for Orchestration Testing
+# Uses localhost to test playbook structure and logic
+
+all:
+  children:
+    backend_servers:
+      hosts:
+        local-backend:
+          ansible_host: 127.0.0.1
+          ansible_connection: local
+          ansible_python_interpreter: /usr/bin/python3
+    
+    proxy_servers:
+      hosts:
+        local-proxy:
+          ansible_host: 127.0.0.1
+          ansible_connection: local
+          ansible_python_interpreter: /usr/bin/python3
+
+  vars:
+    # Global deployment configuration
+    ansible_python_interpreter: /usr/bin/python3
+    host_key_checking: false
+    
+    # Core service configuration for testing
+    service_name: jenkins
+    service_port: 8080
+    service_protocol: http
+    proxy_domain: jenkins.test.local
+    
+    # SSL Configuration (self-signed for testing)
+    use_ssl: true
+    ssl_self_signed: true
+    
+    # Jenkins Configuration
+    jenkins_java_version: 17
+    jenkins_admin_username: admin
+    jenkins_websocket_support: true
+    
+    # Test-specific settings (no actual installation)
+    enable_firewall: false
+    timeout_seconds: 30
+    max_body_size: 10M
+    
+    # Performance settings
+    jenkins_memory_options: "-Xms256m -Xmx512m"
+    nginx_worker_processes: 1

@@ -1,0 +1,119 @@
+---
+# Jenkins Deployment Orchestration Playbook
+# Coordinates Jenkins installation with reverse proxy and SSL setup
+
+- name: Jenkins Deployment Overview
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Display deployment overview
+      debug:
+        msg: |
+          🚀 Jenkins + Reverse Proxy Deployment
+          📅 Deployment time: {{ ansible_date_time.iso8601 | default('N/A') }}
+          
+          🎯 Target Infrastructure:
+          • Jenkins Server: {{ groups['backend_servers'][0] if groups['backend_servers'] is defined else 'Not defined' }}
+          • Reverse Proxy: {{ groups['proxy_servers'][0] if groups['proxy_servers'] is defined else 'Not defined' }}
+          • Domain: {{ proxy_domain | default('Not configured') }}
+          
+          📋 Deployment Steps:
+          1. Install Jenkins on backend server
+          2. Generate SSL certificates for proxy server
+          3. Setup reverse proxy with SSL
+          4. Validate deployment
+
+- name: Install Jenkins on Backend Server
+  hosts: backend_servers
+  become: yes
+  roles:
+    - role: install-jenkins
+      vars:
+        jenkins_http_port: "{{ service_port | default(8080) }}"
+        jenkins_java_version: "{{ jenkins_java_version | default(17) }}"
+        jenkins_admin_username: "{{ jenkins_admin_username | default('admin') }}"
+        jenkins_listen_address: "0.0.0.0"
+        jenkins_enable_firewall: "{{ enable_firewall | default(true) }}"
+
+- name: Generate SSL Certificates for Proxy
+  hosts: proxy_servers
+  become: yes
+  roles:
+    - role: setup-ssl-selfsigned
+      vars:
+        ssl_certificate_domain: "{{ proxy_domain }}"
+        ssl_certificate_days: 365
+        ssl_key_size: 2048
+        ssl_restart_services: []  # Will restart nginx separately
+      when: use_ssl | default(true) and ssl_self_signed | default(true)
+
+- name: Setup Reverse Proxy with SSL
+  hosts: proxy_servers
+  become: yes
+  roles:
+    - role: setup-reverse-proxy
+      vars:
+        backend_service_name: "{{ service_name | default('jenkins') }}"
+        backend_host: "{{ groups['backend_servers'][0] }}"
+        backend_port: "{{ service_port | default(8080) }}"
+        backend_protocol: "{{ service_protocol | default('http') }}"
+        proxy_domain: "{{ proxy_domain }}"
+        proxy_ssl_enabled: "{{ use_ssl | default(true) }}"
+        proxy_websocket_support: "{{ jenkins_websocket_support | default(true) }}"
+        proxy_client_max_body_size: "{{ max_body_size | default('100M') }}"
+        proxy_connect_timeout: "{{ timeout_seconds | default(150) }}s"
+        proxy_send_timeout: "{{ timeout_seconds | default(150) }}s"
+        proxy_read_timeout: "{{ timeout_seconds | default(150) }}s"
+        proxy_enable_firewall: "{{ enable_firewall | default(true) }}"
+
+- name: Validate Deployment
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Wait for Jenkins to be accessible
+      uri:
+        url: "http://{{ groups['backend_servers'][0] }}:{{ service_port | default(8080) }}"
+        method: GET
+        timeout: 30
+      register: jenkins_direct_test
+      retries: 5
+      delay: 10
+      ignore_errors: yes
+
+    - name: Test reverse proxy accessibility
+      uri:
+        url: "http://{{ proxy_domain | default('localhost') }}"
+        method: GET
+        timeout: 30
+        follow_redirects: yes
+        validate_certs: no
+      register: proxy_test
+      retries: 3
+      delay: 5
+      ignore_errors: yes
+      delegate_to: localhost
+
+    - name: Display deployment results
+      debug:
+        msg: |
+          ✅ Jenkins + Reverse Proxy Deployment Complete!
+          
+          📊 Deployment Status:
+          • Jenkins Backend: {{ 'Online' if jenkins_direct_test.status is defined and jenkins_direct_test.status < 500 else 'Offline' }}
+          • Reverse Proxy: {{ 'Online' if proxy_test.status is defined else 'Offline' }}
+          • SSL: {{ 'Enabled' if use_ssl | default(true) else 'Disabled' }}
+          
+          🌐 Access Information:
+          • Direct Jenkins: http://{{ groups['backend_servers'][0] }}:{{ service_port | default(8080) }}
+          • Via Proxy: {{ 'https' if use_ssl | default(true) else 'http' }}://{{ proxy_domain | default('localhost') }}
+          
+          🔧 Next Steps:
+          1. Add {{ proxy_domain | default('localhost') }} to your /etc/hosts:
+             {{ groups['proxy_servers'][0] }} {{ proxy_domain | default('localhost') }}
+          2. Access Jenkins: {{ 'https' if use_ssl | default(true) else 'http' }}://{{ proxy_domain | default('localhost') }}
+          3. Complete Jenkins initial setup
+          
+          📝 Notes:
+          • SSL warnings are expected with self-signed certificates
+          • Check firewall settings if access fails
+          • View logs on servers for troubleshooting

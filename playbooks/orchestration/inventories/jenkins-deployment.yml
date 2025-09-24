@@ -1,0 +1,48 @@
+---
+# Jenkins Deployment Inventory
+# Define your target servers for orchestrated deployment
+
+all:
+  children:
+    backend_servers:
+      hosts:
+        jenkins-backend:
+          ansible_host: 192.168.1.10
+          ansible_user: ubuntu
+          ansible_ssh_private_key_file: ~/.ssh/id_rsa
+          # Optional: Override service port for this backend
+          service_port: 8080
+    
+    proxy_servers:
+      hosts:
+        jenkins-proxy:
+          ansible_host: 192.168.1.11
+          ansible_user: ubuntu
+          ansible_ssh_private_key_file: ~/.ssh/id_rsa
+          # Optional: Override proxy domain for this server
+          proxy_domain: jenkins.example.com
+
+  vars:
+    # Global deployment configuration
+    ansible_python_interpreter: /usr/bin/python3
+    
+    # Service Configuration
+    service_name: jenkins
+    service_port: 8080
+    service_protocol: http
+    proxy_domain: jenkins.example.com
+    
+    # SSL Configuration
+    use_ssl: true
+    ssl_self_signed: true
+    
+    # Jenkins Configuration
+    jenkins_java_version: 17
+    jenkins_admin_username: admin
+    
+    # Security
+    enable_firewall: true
+    
+    # Performance
+    timeout_seconds: 120
+    max_body_size: 100M

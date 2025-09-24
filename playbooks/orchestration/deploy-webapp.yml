@@ -1,0 +1,135 @@
+---
+# Generic Web Application Deployment Orchestration Playbook
+# Can be used to deploy any web service behind a reverse proxy
+
+- name: Web Application Deployment Overview
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Display deployment overview
+      debug:
+        msg: |
+          🚀 {{ service_name | upper }} + Reverse Proxy Deployment
+          📅 Deployment time: {{ ansible_date_time.iso8601 | default('N/A') }}
+          
+          🎯 Target Infrastructure:
+          • Backend Server: {{ groups['backend_servers'][0] if groups['backend_servers'] is defined else 'Not defined' }}
+          • Reverse Proxy: {{ groups['proxy_servers'][0] if groups['proxy_servers'] is defined else 'Not defined' }}
+          • Domain: {{ proxy_domain | default('Not configured') }}
+          • Service Port: {{ service_port | default(8080) }}
+          
+          📋 Deployment Steps:
+          1. Setup backend application service
+          2. Generate SSL certificates for proxy server
+          3. Configure reverse proxy with SSL
+          4. Validate deployment
+
+- name: Setup Backend Service
+  hosts: backend_servers
+  become: yes
+  tasks:
+    - name: Ensure backend service is configured
+      debug:
+        msg: |
+          Setting up {{ service_name }} on {{ inventory_hostname }}
+          Port: {{ service_port | default(8080) }}
+          Protocol: {{ service_protocol | default('http') }}
+    
+    - name: Open firewall port for backend service
+      ufw:
+        rule: allow
+        port: "{{ service_port | default(8080) }}"
+        proto: tcp
+        comment: "Allow {{ service_name }} traffic"
+      when: enable_firewall | default(true)
+      ignore_errors: yes
+
+- name: Generate SSL Certificates for Proxy
+  hosts: proxy_servers
+  become: yes
+  roles:
+    - role: setup-ssl-selfsigned
+      vars:
+        ssl_certificate_domain: "{{ proxy_domain }}"
+        ssl_certificate_days: 365
+        ssl_key_size: 2048
+        ssl_restart_services: []
+      when: use_ssl | default(true) and ssl_self_signed | default(true)
+
+- name: Setup Reverse Proxy with SSL
+  hosts: proxy_servers
+  become: yes
+  roles:
+    - role: setup-reverse-proxy
+      vars:
+        backend_service_name: "{{ service_name }}"
+        backend_host: "{{ groups['backend_servers'][0] }}"
+        backend_port: "{{ service_port | default(8080) }}"
+        backend_protocol: "{{ service_protocol | default('http') }}"
+        proxy_domain: "{{ proxy_domain }}"
+        proxy_ssl_enabled: "{{ use_ssl | default(true) }}"
+        proxy_websocket_support: "{{ websocket_support | default(false) }}"
+        proxy_client_max_body_size: "{{ max_body_size | default('10M') }}"
+        proxy_connect_timeout: "{{ timeout_seconds | default(30) }}s"
+        proxy_send_timeout: "{{ timeout_seconds | default(30) }}s"
+        proxy_read_timeout: "{{ timeout_seconds | default(30) }}s"
+        proxy_enable_firewall: "{{ enable_firewall | default(true) }}"
+
+- name: Validate Web Application Deployment
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Test backend service accessibility
+      uri:
+        url: "{{ service_protocol | default('http') }}://{{ groups['backend_servers'][0] }}:{{ service_port | default(8080) }}"
+        method: "{{ health_check_method | default('GET') }}"
+        timeout: 30
+        status_code: "{{ expected_status_codes | default([200, 302, 403]) }}"
+      register: backend_test
+      retries: 5
+      delay: 10
+      ignore_errors: yes
+
+    - name: Test reverse proxy accessibility
+      uri:
+        url: "{{ 'https' if use_ssl | default(true) else 'http' }}://{{ proxy_domain | default('localhost') }}"
+        method: "{{ health_check_method | default('GET') }}"
+        timeout: 30
+        follow_redirects: yes
+        validate_certs: no
+        status_code: "{{ expected_status_codes | default([200, 302, 403]) }}"
+      register: proxy_test
+      retries: 3
+      delay: 5
+      ignore_errors: yes
+      delegate_to: localhost
+
+    - name: Display deployment results
+      debug:
+        msg: |
+          ✅ {{ service_name | upper }} + Reverse Proxy Deployment Complete!
+          
+          📊 Deployment Status:
+          • Backend Service: {{ 'Online' if backend_test.status is defined and backend_test.status in (expected_status_codes | default([200, 302, 403])) else 'Offline' }}
+          • Reverse Proxy: {{ 'Online' if proxy_test.status is defined and proxy_test.status in (expected_status_codes | default([200, 302, 403])) else 'Offline' }}
+          • SSL: {{ 'Enabled' if use_ssl | default(true) else 'Disabled' }}
+          
+          🌐 Access Information:
+          • Direct Backend: {{ service_protocol | default('http') }}://{{ groups['backend_servers'][0] }}:{{ service_port | default(8080) }}
+          • Via Proxy: {{ 'https' if use_ssl | default(true) else 'http' }}://{{ proxy_domain | default('localhost') }}
+          
+          🔧 Next Steps:
+          1. Add {{ proxy_domain | default('localhost') }} to your /etc/hosts (if using custom domain):
+             {{ groups['proxy_servers'][0] }} {{ proxy_domain | default('localhost') }}
+          2. Access {{ service_name }}: {{ 'https' if use_ssl | default(true) else 'http' }}://{{ proxy_domain | default('localhost') }}
+          {% if custom_setup_notes is defined %}
+          
+          📝 Service-Specific Notes:
+          {{ custom_setup_notes }}
+          {% endif %}
+          
+          🔍 Troubleshooting:
+          • Check service logs on {{ groups['backend_servers'][0] }}
+          • Verify nginx configuration on {{ groups['proxy_servers'][0] }}
+          • Ensure firewall rules allow traffic
+          • Test connectivity between proxy and backend servers
