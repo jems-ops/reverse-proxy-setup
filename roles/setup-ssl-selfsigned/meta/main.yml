@@ -1,0 +1,35 @@
+---
+galaxy_info:
+  role_name: setup-ssl-selfsigned
+  author: Jimi
+  description: Generate self-signed SSL certificates for development and testing
+  company: Development Team
+  license: MIT
+  min_ansible_version: 2.9
+  platforms:
+    - name: Ubuntu
+      versions:
+        - focal
+        - jammy
+        - noble
+    - name: Debian
+      versions:
+        - bullseye
+        - bookworm
+    - name: EL
+      versions:
+        - 8
+        - 9
+  galaxy_tags:
+    - ssl
+    - certificates
+    - security
+    - encryption
+    - https
+    - development
+
+dependencies: []
+
+# Note: This role uses the openssl_* modules which require the pyOpenSSL library
+# The role will attempt to install openssl package, but pyOpenSSL may need
+# to be installed separately: pip install pyOpenSSL

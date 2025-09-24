@@ -1,0 +1,34 @@
+---
+galaxy_info:
+  role_name: setup-reverse-proxy
+  author: Jimi
+  description: Generic, parameterized reverse proxy role using Nginx
+  company: Development Team
+  license: MIT
+  min_ansible_version: 2.9
+  platforms:
+    - name: Ubuntu
+      versions:
+        - focal
+        - jammy
+        - noble
+    - name: Debian
+      versions:
+        - bullseye
+        - bookworm
+    - name: EL
+      versions:
+        - 8
+        - 9
+  galaxy_tags:
+    - nginx
+    - reverse-proxy
+    - load-balancer
+    - ssl
+    - web-server
+    - proxy
+
+dependencies:
+  # Optional dependency for SSL certificate generation
+  # - role: setup-ssl-selfsigned
+  #   when: proxy_ssl_enabled and not ssl_certificate_exists

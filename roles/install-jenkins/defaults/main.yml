@@ -1,0 +1,50 @@
+---
+# Default variables for Jenkins installation role
+
+# Service configuration
+jenkins_service_name: jenkins
+jenkins_user: jenkins
+jenkins_group: jenkins
+jenkins_home: /var/lib/jenkins
+
+# Network configuration  
+jenkins_http_port: 8080
+jenkins_listen_address: "0.0.0.0"
+jenkins_url_prefix: ""
+
+# Java configuration
+jenkins_java_version: 17
+jenkins_java_packages:
+  Debian: openjdk-{{ jenkins_java_version }}-jdk
+  RedHat: java-{{ jenkins_java_version }}-openjdk-devel
+
+# Jenkins package configuration
+jenkins_repo_url: https://pkg.jenkins.io
+jenkins_repo_key_url: "{{ jenkins_repo_url }}/debian-stable/jenkins.io-2023.key"
+jenkins_package_state: present
+
+# Security and configuration
+jenkins_admin_username: admin
+jenkins_admin_password: ""  # Will be generated if empty
+jenkins_connection_delay: 5
+jenkins_connection_retries: 60
+
+# Plugin configuration
+jenkins_plugins: []
+jenkins_plugins_install_dependencies: true
+jenkins_plugins_state: present
+
+# Performance settings
+jenkins_java_options: "-Djava.awt.headless=true -Xmx1024m"
+jenkins_process_user: "{{ jenkins_user }}"
+
+# Firewall configuration
+jenkins_enable_firewall: true
+jenkins_firewall_rules:
+  - port: "{{ jenkins_http_port }}"
+    proto: tcp
+    rule: allow
+
+# Service management
+jenkins_service_enabled: true
+jenkins_service_state: started

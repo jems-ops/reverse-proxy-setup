@@ -1,0 +1,139 @@
+---
+# Setup reverse proxy configuration
+
+- name: Display reverse proxy setup information
+  debug:
+    msg: |
+      🔧 Setting up Reverse Proxy for {{ backend_service_name }}
+      📅 Setup time: {{ ansible_date_time.iso8601 }}
+      🖥️  Target host: {{ inventory_hostname }}
+      🌐 Domain: {{ proxy_domain }}
+      🔗 Backend: {{ backend_url }}
+      🔒 SSL: {{ 'Enabled' if proxy_ssl_enabled else 'Disabled' }}
+      🚀 WebSocket: {{ 'Enabled' if proxy_websocket_support else 'Disabled' }}
+
+- name: Update package cache (Debian/Ubuntu)
+  apt:
+    update_cache: yes
+    cache_valid_time: 3600
+  when: ansible_os_family == "Debian"
+
+- name: Install Nginx and required packages
+  package:
+    name:
+      - nginx
+      - ufw
+    state: present
+
+- name: Remove default nginx site
+  file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/nginx/sites-enabled/default
+    - /etc/nginx/sites-available/default
+  notify: restart nginx
+
+- name: Create nginx configuration directories
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  loop:
+    - /etc/nginx/conf.d
+    - /etc/nginx/ssl
+    - "{{ proxy_cache_path }}"
+
+- name: Configure firewall rules for reverse proxy
+  ufw:
+    rule: "{{ item.rule }}"
+    port: "{{ item.port }}"
+    proto: "{{ item.proto }}"
+  loop: "{{ proxy_firewall_rules }}"
+  when: proxy_enable_firewall and ansible_os_family == "Debian"
+  ignore_errors: yes
+
+- name: Configure firewall - Allow SSH
+  ufw:
+    rule: allow
+    port: '22'
+    proto: tcp
+  when: proxy_enable_firewall and ansible_os_family == "Debian"
+
+- name: Enable UFW firewall
+  ufw:
+    state: enabled
+    policy: deny
+    direction: incoming
+  when: proxy_enable_firewall and ansible_os_family == "Debian"
+
+- name: Create nginx upstream configuration
+  template:
+    src: upstream.conf.j2
+    dest: /etc/nginx/conf.d/{{ backend_service_name }}-upstream.conf
+    owner: root
+    group: root
+    mode: '0644'
+    backup: "{{ proxy_config_backup }}"
+  notify: reload nginx
+
+- name: Create nginx reverse proxy configuration
+  template:
+    src: reverse_proxy.conf.j2
+    dest: /etc/nginx/conf.d/{{ proxy_domain }}.conf
+    owner: root
+    group: root
+    mode: '0644'
+    backup: "{{ proxy_config_backup }}"
+  notify: reload nginx
+
+- name: Start and enable nginx service
+  systemd:
+    name: "{{ proxy_service_name }}"
+    state: "{{ proxy_service_state }}"
+    enabled: "{{ proxy_service_enabled }}"
+
+- name: Test nginx configuration
+  command: nginx -t
+  register: nginx_test_result
+  failed_when: nginx_test_result.rc != 0
+  changed_when: false
+
+- name: Reload nginx if configuration is valid
+  systemd:
+    name: "{{ proxy_service_name }}"
+    state: reloaded
+  when: nginx_test_result.rc == 0
+
+- name: Test backend connectivity
+  uri:
+    url: "{{ backend_url }}{{ backend_health_check_path }}"
+    method: GET
+    timeout: 10
+    status_code: [200, 201, 301, 302, 403, 404]
+  register: backend_test
+  ignore_errors: yes
+  when: proxy_validate_backend
+
+- name: Display reverse proxy setup completion
+  debug:
+    msg: |
+      ✅ Reverse Proxy Setup Complete!
+      
+      📋 Configuration Summary:
+      • Service: {{ backend_service_name }}
+      • Domain: {{ proxy_domain }}
+      • Backend: {{ backend_url }}
+      • SSL: {{ 'Enabled' if proxy_ssl_enabled else 'Disabled' }}
+      • WebSocket Support: {{ 'Yes' if proxy_websocket_support else 'No' }}
+      • Load Balancing: {{ 'Yes' if proxy_load_balancing and proxy_backend_servers|length > 1 else 'No' }}
+      • Backend Status: {{ 'Online' if backend_test.status is defined and backend_test.status < 500 else 'Unknown' }}
+      
+      🌐 Access URLs:
+      • HTTP: http://{{ proxy_domain }}{{ ':' + proxy_http_port|string if proxy_http_port != 80 else '' }}
+      • HTTPS: https://{{ proxy_domain }}{{ ':' + proxy_https_port|string if proxy_https_port != 443 else '' }}
+      
+      📊 Service Status: {{ ansible_facts['services'][proxy_service_name]['state'] if proxy_service_name in ansible_facts.get('services', {}) else 'Unknown' }}
+      🔥 Firewall: {{ 'Enabled' if proxy_enable_firewall else 'Disabled' }}

@@ -1,0 +1,157 @@
+---
+# Install and configure Jenkins
+
+- name: Display Jenkins installation information
+  debug:
+    msg: |
+      🔧 Installing Jenkins {{ jenkins_version | default('latest') }}
+      📅 Installation time: {{ ansible_date_time.iso8601 }}
+      🖥️  Target host: {{ inventory_hostname }}
+      🔗 Jenkins Port: {{ jenkins_http_port }}
+      👤 Admin User: {{ jenkins_admin_username }}
+      🏠 Jenkins Home: {{ jenkins_home }}
+
+- name: Include OS-specific variables
+  include_vars: "{{ ansible_os_family }}.yml"
+  failed_when: false
+
+- name: Update package cache (Debian/Ubuntu)
+  apt:
+    update_cache: yes
+    cache_valid_time: 3600
+  when: ansible_os_family == "Debian"
+
+- name: Update package cache (RedHat/CentOS)
+  yum:
+    update_cache: yes
+  when: ansible_os_family == "RedHat"
+
+- name: Install Java OpenJDK
+  package:
+    name: "{{ jenkins_java_packages[ansible_os_family] }}"
+    state: present
+
+- name: Add Jenkins GPG key (Debian/Ubuntu)
+  apt_key:
+    url: "{{ jenkins_repo_key_url }}"
+    state: present
+  when: ansible_os_family == "Debian"
+
+- name: Add Jenkins repository (Debian/Ubuntu)
+  apt_repository:
+    repo: "deb {{ jenkins_repo_url }}/debian-stable binary/"
+    state: present
+    update_cache: yes
+  when: ansible_os_family == "Debian"
+
+- name: Add Jenkins repository (RedHat/CentOS)
+  yum_repository:
+    name: jenkins
+    description: Jenkins Repository
+    baseurl: "{{ jenkins_repo_url }}/redhat-stable/"
+    gpgkey: "{{ jenkins_repo_key_url }}"
+    gpgcheck: yes
+  when: ansible_os_family == "RedHat"
+
+- name: Install Jenkins
+  package:
+    name: "{{ jenkins_service_name }}"
+    state: "{{ jenkins_package_state }}"
+
+- name: Create Jenkins user (if not exists)
+  user:
+    name: "{{ jenkins_user }}"
+    group: "{{ jenkins_group }}"
+    home: "{{ jenkins_home }}"
+    shell: /bin/false
+    system: yes
+    createhome: yes
+  when: jenkins_user != "jenkins"  # Only create if custom user
+
+- name: Set JAVA_HOME in Jenkins configuration
+  lineinfile:
+    path: /etc/default/jenkins
+    regexp: '^JAVA_HOME='
+    line: 'JAVA_HOME="/usr/lib/jvm/java-{{ jenkins_java_version }}-openjdk-{{ ansible_architecture }}"'
+    backup: yes
+  notify: restart jenkins
+  when: ansible_os_family == "Debian"
+
+- name: Configure Jenkins HTTP port
+  lineinfile:
+    path: /etc/default/jenkins
+    regexp: '^HTTP_PORT='
+    line: 'HTTP_PORT={{ jenkins_http_port }}'
+    backup: yes
+  notify: restart jenkins
+  when: ansible_os_family == "Debian"
+
+- name: Configure Jenkins listen address
+  lineinfile:
+    path: /etc/default/jenkins
+    regexp: '^JENKINS_ARGS='
+    line: 'JENKINS_ARGS="--webroot=/var/cache/$NAME/war --httpPort=$HTTP_PORT --httpListenAddress={{ jenkins_listen_address }}{{ " --prefix=" + jenkins_url_prefix if jenkins_url_prefix else "" }}"'
+    backup: yes
+  notify: restart jenkins
+  when: ansible_os_family == "Debian"
+
+- name: Configure Jenkins Java options
+  lineinfile:
+    path: /etc/default/jenkins
+    regexp: '^JAVA_ARGS='
+    line: 'JAVA_ARGS="{{ jenkins_java_options }}"'
+    backup: yes
+  notify: restart jenkins
+  when: ansible_os_family == "Debian"
+
+- name: Configure firewall rules for Jenkins
+  ufw:
+    rule: "{{ item.rule }}"
+    port: "{{ item.port }}"
+    proto: "{{ item.proto }}"
+  loop: "{{ jenkins_firewall_rules }}"
+  when: jenkins_enable_firewall and ansible_os_family == "Debian"
+  ignore_errors: yes
+
+- name: Start and enable Jenkins service
+  systemd:
+    name: "{{ jenkins_service_name }}"
+    state: "{{ jenkins_service_state }}"
+    enabled: "{{ jenkins_service_enabled }}"
+    daemon_reload: yes
+
+- name: Wait for Jenkins to start
+  wait_for:
+    port: "{{ jenkins_http_port }}"
+    host: "{{ jenkins_listen_address if jenkins_listen_address != '0.0.0.0' else ansible_default_ipv4.address }}"
+    delay: "{{ jenkins_connection_delay }}"
+    timeout: "{{ jenkins_connection_retries * jenkins_connection_delay }}"
+
+- name: Get Jenkins initial admin password
+  slurp:
+    src: "{{ jenkins_home }}/secrets/initialAdminPassword"
+  register: jenkins_initial_password
+  ignore_errors: yes
+
+- name: Generate random admin password if none provided
+  set_fact:
+    jenkins_admin_password: "{{ lookup('password', '/dev/null length=16 chars=ascii_letters,digits') }}"
+  when: jenkins_admin_password == ""
+
+- name: Display Jenkins access information
+  debug:
+    msg: |
+      ✅ Jenkins Installation Complete!
+      
+      📋 Access Information:
+      • URL: http://{{ ansible_host | default(inventory_hostname) }}:{{ jenkins_http_port }}
+      • Initial Admin Password: {{ jenkins_initial_password.content | b64decode | trim if jenkins_initial_password.content is defined else 'Not available (may already be configured)' }}
+      • Configured Admin Username: {{ jenkins_admin_username }}
+      • Jenkins Home: {{ jenkins_home }}
+      • Java Version: {{ jenkins_java_version }}
+      
+      🔧 Next Steps:
+      1. Access Jenkins web interface
+      2. Complete initial setup wizard (if first install)
+      3. Install recommended plugins
+      4. Create admin user account

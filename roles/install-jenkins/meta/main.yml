@@ -1,0 +1,36 @@
+---
+galaxy_info:
+  role_name: install-jenkins
+  author: Jimi
+  description: Parameterized Jenkins installation role for various environments
+  company: Development Team
+  license: MIT
+  min_ansible_version: 2.9
+  platforms:
+    - name: Ubuntu
+      versions:
+        - focal
+        - jammy
+        - noble
+    - name: Debian
+      versions:
+        - bullseye
+        - bookworm
+    - name: EL
+      versions:
+        - 8
+        - 9
+  galaxy_tags:
+    - jenkins
+    - ci
+    - cd
+    - automation
+    - development
+
+dependencies: []
+
+# Role dependencies can be specified here for complex setups
+# Example:
+# dependencies:
+#   - role: setup-ssl-selfsigned
+#     when: jenkins_ssl_enabled | default(false)

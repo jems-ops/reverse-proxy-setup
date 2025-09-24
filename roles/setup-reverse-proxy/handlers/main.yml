@@ -1,0 +1,19 @@
+---
+# Handlers for reverse proxy role
+
+- name: restart nginx
+  systemd:
+    name: "{{ proxy_service_name }}"
+    state: restarted
+    daemon_reload: yes
+
+- name: reload nginx
+  systemd:
+    name: "{{ proxy_service_name }}"
+    state: reloaded
+
+- name: test nginx config
+  command: nginx -t
+  register: nginx_config_test
+  failed_when: nginx_config_test.rc != 0
+  changed_when: false

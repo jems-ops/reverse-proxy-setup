@@ -1,0 +1,18 @@
+---
+# Handlers for SSL certificate role
+
+- name: restart ssl services
+  systemd:
+    name: "{{ item }}"
+    state: restarted
+  loop: "{{ ssl_restart_services }}"
+  when: ssl_restart_services is defined and ssl_restart_services | length > 0
+  ignore_errors: yes
+
+- name: reload ssl services
+  systemd:
+    name: "{{ item }}"
+    state: reloaded
+  loop: "{{ ssl_restart_services }}"
+  when: ssl_restart_services is defined and ssl_restart_services | length > 0
+  ignore_errors: yes

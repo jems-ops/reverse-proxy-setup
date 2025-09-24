@@ -1,0 +1,57 @@
+---
+# Default variables for SSL self-signed certificate role
+
+# Certificate configuration
+ssl_certificate_domain: "{{ inventory_hostname }}"
+ssl_certificate_common_name: "{{ ssl_certificate_domain }}"
+ssl_certificate_subject_alt_names: []
+# Example:
+# ssl_certificate_subject_alt_names:
+#   - DNS:www.example.com
+#   - DNS:api.example.com
+#   - IP:192.168.1.100
+
+# Certificate paths
+ssl_certificate_dir: /etc/nginx/ssl
+ssl_certificate_path: "{{ ssl_certificate_dir }}/{{ ssl_certificate_domain }}.crt"
+ssl_private_key_path: "{{ ssl_certificate_dir }}/{{ ssl_certificate_domain }}.key"
+
+# Certificate parameters
+ssl_key_size: 2048
+ssl_certificate_days: 365
+ssl_certificate_algorithm: rsa
+
+# Certificate subject information
+ssl_certificate_country: US
+ssl_certificate_state: California
+ssl_certificate_city: San Francisco
+ssl_certificate_organization: "{{ ssl_certificate_domain | title }} Organization"
+ssl_certificate_organizational_unit: IT Department
+ssl_certificate_email: "admin@{{ ssl_certificate_domain }}"
+
+# Certificate permissions
+ssl_certificate_owner: root
+ssl_certificate_group: root
+ssl_certificate_mode: '0644'
+ssl_private_key_mode: '0600'
+
+# Directory permissions
+ssl_certificate_dir_owner: root
+ssl_certificate_dir_group: root
+ssl_certificate_dir_mode: '0755'
+
+# Force certificate regeneration
+ssl_force_regenerate: false
+
+# Backup existing certificates
+ssl_backup_existing: true
+
+# Certificate validation
+ssl_validate_certificate: true
+
+# Service restart after certificate generation
+ssl_restart_services: []
+# Example:
+# ssl_restart_services:
+#   - nginx
+#   - apache2

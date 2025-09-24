@@ -1,0 +1,105 @@
+---
+# Default variables for reverse proxy setup role
+
+# Service configuration
+proxy_service_name: nginx
+proxy_user: www-data
+proxy_group: www-data
+
+# Network configuration
+proxy_http_port: 80
+proxy_https_port: 443
+proxy_domain: "{{ inventory_hostname }}"
+proxy_server_name: "{{ proxy_domain }}"
+
+# Backend configuration
+backend_service_name: backend
+backend_protocol: http
+backend_host: 127.0.0.1
+backend_port: 8080
+backend_url: "{{ backend_protocol }}://{{ backend_host }}:{{ backend_port }}"
+backend_path: "/"
+backend_health_check: true
+backend_health_check_path: /
+
+# Load balancing configuration
+proxy_load_balancing: false
+proxy_backend_servers: []
+# Example backend servers:
+# proxy_backend_servers:
+#   - { host: "192.168.1.10", port: 8080, weight: 1 }
+#   - { host: "192.168.1.11", port: 8080, weight: 1 }
+
+# SSL configuration
+proxy_ssl_enabled: true
+proxy_ssl_certificate_path: /etc/nginx/ssl/{{ proxy_domain }}.crt
+proxy_ssl_private_key_path: /etc/nginx/ssl/{{ proxy_domain }}.key
+proxy_ssl_protocols: "TLSv1.2 TLSv1.3"
+proxy_ssl_ciphers: "ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384"
+
+# Redirection configuration
+proxy_http_redirect: true
+proxy_redirect_to_https: "{{ proxy_ssl_enabled }}"
+
+# Security headers
+proxy_security_headers:
+  - { name: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }
+  - { name: "X-Content-Type-Options", value: "nosniff" }
+  - { name: "X-Frame-Options", value: "DENY" }
+  - { name: "X-XSS-Protection", value: "1; mode=block" }
+  - { name: "Referrer-Policy", value: "no-referrer-when-downgrade" }
+
+# Custom headers to add to backend requests
+proxy_backend_headers:
+  - { name: "Host", value: "$host" }
+  - { name: "X-Real-IP", value: "$remote_addr" }
+  - { name: "X-Forwarded-For", value: "$proxy_add_x_forwarded_for" }
+  - { name: "X-Forwarded-Proto", value: "$scheme" }
+  - { name: "X-Forwarded-Host", value: "$server_name" }
+  - { name: "X-Forwarded-Port", value: "$server_port" }
+
+# WebSocket support (for applications like Jenkins)
+proxy_websocket_support: true
+
+# Performance configuration
+proxy_worker_processes: auto
+proxy_worker_connections: 1024
+proxy_keepalive_timeout: 65
+proxy_client_max_body_size: 100M
+
+# Proxy timeouts
+proxy_connect_timeout: 60s
+proxy_send_timeout: 60s
+proxy_read_timeout: 60s
+
+# Caching configuration
+proxy_caching_enabled: false
+proxy_cache_path: /var/cache/nginx
+proxy_cache_size: 100m
+
+# Static file optimization
+proxy_static_file_optimization: true
+proxy_static_file_extensions: "js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot"
+
+# Logging configuration
+proxy_access_log: /var/log/nginx/{{ proxy_domain }}.access.log
+proxy_error_log: /var/log/nginx/{{ proxy_domain }}.error.log
+proxy_log_level: warn
+
+# Firewall configuration
+proxy_enable_firewall: true
+proxy_firewall_rules:
+  - port: "{{ proxy_http_port }}"
+    proto: tcp
+    rule: allow
+  - port: "{{ proxy_https_port }}"
+    proto: tcp
+    rule: allow
+
+# Service management
+proxy_service_enabled: true
+proxy_service_state: started
+
+# Configuration validation
+proxy_validate_backend: true
+proxy_config_backup: true
