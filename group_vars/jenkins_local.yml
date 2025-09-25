@@ -1,0 +1,36 @@
+---
+# jenkins.local (192.168.201.11) - Individual Jenkins Server Configuration
+# Domain mapping: jenkins.local -> 192.168.201.11:8080
+
+# Server identification
+jenkins_server_domain: "jenkins.local"
+jenkins_server_name: "jenkins-local"
+jenkins_instance_name: "Jenkins Master"
+
+# Jenkins Configuration
+jenkins_port: 8080
+jenkins_home: /var/lib/jenkins
+jenkins_admin_username: admin
+jenkins_admin_password: jenkins123
+jenkins_url_prefix: ""
+
+# Jenkins Security
+jenkins_security_realm: "hudson.security.HudsonPrivateSecurityRealm"
+jenkins_authorization_strategy: "hudson.security.FullControlOnceLoggedInAuthorizationStrategy"
+
+# Jenkins Java Options
+jenkins_java_options: "-Djava.awt.headless=true -Xmx1024m -XX:MaxPermSize=256m -XX:+UseConcMarkSweepGC"
+
+# Jenkins System Configuration
+jenkins_executors: 2
+jenkins_quiet_period: 5
+jenkins_checkout_retry_count: 3
+
+# Environment-specific settings
+jenkins_enable_firewall: false
+debug_mode: true
+
+# Nginx proxy settings (for reference)
+proxy_backend_host: "192.168.201.11"
+proxy_backend_port: 8080
+proxy_backend_description: "jenkins.local"

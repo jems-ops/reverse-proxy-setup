@@ -1,0 +1,85 @@
+---
+- name: Configure nginx.local as proxy for jenkins.local
+  hosts: nginx_local
+  become: yes
+  gather_facts: yes
+  
+  vars:
+    target_jenkins_server: "jenkins.local"
+    backend_override_host: "192.168.201.11"
+    backend_override_port: 8080
+    
+  pre_tasks:
+    - name: Display proxy configuration information
+      debug:
+        msg: |
+          Configuring nginx.local as reverse proxy for {{ target_jenkins_server }}
+          Proxy server: {{ inventory_hostname }}
+          Backend server: {{ backend_override_host }}:{{ backend_override_port }}
+          SSL enabled: {{ proxy_ssl_enabled }}
+          
+  tasks:
+    - name: Set backend configuration for jenkins.local
+      set_fact:
+        backend_host: "{{ backend_override_host }}"
+        backend_port: "{{ backend_override_port }}"
+        backend_url: "http://{{ backend_override_host }}:{{ backend_override_port }}"
+        backend_service_name: "jenkins-local"
+        
+    - name: Install nginx and dependencies
+      include_role:
+        name: nginx-reverse-proxy
+        tasks_from: install-nginx
+        
+    - name: Generate SSL certificate for nginx.local
+      include_role:
+        name: nginx-reverse-proxy
+        tasks_from: generate-ssl-cert
+        
+    - name: Configure nginx reverse proxy for jenkins.local
+      include_role:
+        name: nginx-reverse-proxy
+        tasks_from: configure-proxy
+        
+    - name: Test nginx configuration
+      command: nginx -t
+      register: nginx_config_test
+      
+    - name: Display nginx config test result
+      debug:
+        msg: "Nginx configuration test: {{ nginx_config_test.stderr }}"
+        
+    - name: Restart nginx service
+      systemd:
+        name: nginx
+        state: restarted
+        enabled: yes
+      when: nginx_config_test.rc == 0
+      
+    - name: Wait for nginx to be ready
+      wait_for:
+        port: 443
+        host: "{{ inventory_hostname }}"
+        delay: 5
+        timeout: 60
+        
+    - name: Display proxy access information
+      debug:
+        msg: |
+          nginx.local proxy configured successfully for {{ target_jenkins_server }}!
+          
+          Access URLs:
+          - HTTPS: https://nginx.local (redirects from HTTP)
+          - HTTP: http://nginx.local (redirects to HTTPS)
+          
+          Backend Jenkins server: {{ backend_override_host }}:{{ backend_override_port }}
+          
+          Test commands:
+          curl -k https://nginx.local
+          curl -I http://nginx.local (should show 301 redirect)
+          
+  handlers:
+    - name: restart nginx
+      systemd:
+        name: nginx
+        state: restarted

@@ -1,5 +1,5 @@
 # Nginx Reverse Proxy Makefile
-.PHONY: help test-basic playbook-deploy install-jenkins setup-reverse-proxy setup-ssl-selfsigned install-sonarqube setup-sonar-proxy vault-edit vault-view vault-decrypt vault-encrypt test-vagrant-connection prepare-external-server install-rocky-deps deploy-external-ssl deploy-external-nginx deploy-external-full test-external-connection clean-all
+.PHONY: help test-basic playbook-deploy install-jenkins setup-reverse-proxy setup-ssl-selfsigned install-sonarqube setup-sonar-proxy vault-edit vault-view vault-decrypt vault-encrypt test-vagrant-connection prepare-external-server install-rocky-deps deploy-external-ssl deploy-external-nginx deploy-external-full test-external-connection test-nginx-local deploy-nginx-local-ssl deploy-nginx-local-proxy deploy-nginx-local-full deploy-nginx-jenkins-proxy deploy-jenkins-local deploy-jslave-local deploy-nginx-jenkins-local-proxy deploy-nginx-jslave-local-proxy deploy-jenkins-local-full deploy-jslave-local-full test-jenkins-local test-jslave-local clean-all
 
 # Colors
 CYAN := \033[36m
@@ -97,6 +97,66 @@ deploy-external-full: ## Deploy both SSL and nginx to external server
 	@$(MAKE) deploy-external-ssl
 	@$(MAKE) deploy-external-nginx
 	@echo "$(GREEN)✅ External server deployment completed!$(RESET)"
+
+##@ nginx.local Domain Deployment
+test-nginx-local: ## Test connection to nginx.local (192.168.92.220)
+	@echo "$(CYAN)🔗 Testing nginx.local connection...$(RESET)"
+	@ansible -i $(INVENTORY) nginx_local -m ping --ask-pass
+
+deploy-nginx-local-ssl: ## Deploy SSL certificates for nginx.local domain
+	@echo "$(CYAN)🔒 Deploying SSL certificates for nginx.local...$(RESET)"
+	@ansible-playbook -i $(INVENTORY) $(PLAYBOOKS_DIR)/setup-ssl-selfsigned.yml --limit nginx_local --ask-pass --ask-become-pass
+
+deploy-nginx-local-proxy: ## Deploy nginx reverse proxy for nginx.local domain
+	@echo "$(CYAN)🌍 Deploying nginx reverse proxy for nginx.local...$(RESET)"
+	@ansible-playbook -i $(INVENTORY) $(PLAYBOOKS_DIR)/setup-reverse-proxy.yml --limit nginx_local --ask-pass --ask-become-pass
+
+deploy-nginx-local-full: ## Full deployment for nginx.local domain
+	@echo "$(CYAN)🚀 Full deployment for nginx.local domain...$(RESET)"
+	@$(MAKE) deploy-nginx-local-ssl
+	@$(MAKE) deploy-nginx-local-proxy
+	@echo "$(GREEN)✅ nginx.local deployment completed!$(RESET)"
+
+deploy-nginx-jenkins-proxy: ## Deploy nginx.local as reverse proxy for Jenkins
+	@echo "$(CYAN)🛠️  Deploying nginx.local → Jenkins reverse proxy...$(RESET)"
+	@ansible-playbook -i $(INVENTORY) $(PLAYBOOKS_DIR)/deploy-nginx-jenkins-proxy.yml --ask-pass --ask-become-pass
+
+##@ Individual Jenkins Server Deployments
+test-jenkins-local: ## Test connection to jenkins.local server
+	@echo "$(CYAN)🔗 Testing jenkins.local connection...$(RESET)"
+	@ansible -i $(INVENTORY) jenkins_local -m ping --ask-pass
+
+test-jslave-local: ## Test connection to jslave.local server
+	@echo "$(CYAN)🔗 Testing jslave.local connection...$(RESET)"
+	@ansible -i $(INVENTORY) jslave_local -m ping --ask-pass
+
+deploy-jenkins-local: ## Deploy Jenkins to jenkins.local server (192.168.201.11)
+	@echo "$(CYAN)🚀 Deploying Jenkins to jenkins.local...$(RESET)"
+	@ansible-playbook -i $(INVENTORY) $(PLAYBOOKS_DIR)/deploy-jenkins-local.yml --ask-pass --ask-become-pass
+
+deploy-jslave-local: ## Deploy Jenkins to jslave.local server (192.168.92.221)
+	@echo "$(CYAN)🚀 Deploying Jenkins to jslave.local...$(RESET)"
+	@ansible-playbook -i $(INVENTORY) $(PLAYBOOKS_DIR)/deploy-jslave-local.yml --ask-pass --ask-become-pass
+
+deploy-nginx-jenkins-local-proxy: ## Configure nginx.local proxy for jenkins.local backend
+	@echo "$(CYAN)🌍 Configuring nginx.local → jenkins.local proxy...$(RESET)"
+	@ansible-playbook -i $(INVENTORY) $(PLAYBOOKS_DIR)/deploy-nginx-jenkins-local-proxy.yml --ask-pass --ask-become-pass
+
+deploy-nginx-jslave-local-proxy: ## Configure nginx.local proxy for jslave.local backend
+	@echo "$(CYAN)🌍 Configuring nginx.local → jslave.local proxy...$(RESET)"
+	@ansible-playbook -i $(INVENTORY) $(PLAYBOOKS_DIR)/deploy-nginx-jslave-local-proxy.yml --ask-pass --ask-become-pass
+
+deploy-jenkins-local-full: ## Full deployment: Jenkins on jenkins.local + nginx.local proxy
+	@echo "$(CYAN)🚀 Full jenkins.local deployment with proxy...$(RESET)"
+	@$(MAKE) deploy-jenkins-local
+	@$(MAKE) deploy-nginx-jenkins-local-proxy
+	@echo "$(GREEN)✅ jenkins.local deployment completed! Access via https://nginx.local$(RESET)"
+
+deploy-jslave-local-full: ## Full deployment: Jenkins on jslave.local + nginx.local proxy
+	@echo "$(CYAN)🚀 Full jslave.local deployment with proxy...$(RESET)"
+	@$(MAKE) deploy-jslave-local
+	@$(MAKE) deploy-nginx-jslave-local-proxy
+	@echo "$(GREEN)✅ jslave.local deployment completed! Access via https://nginx.local$(RESET)"
 
 ##@ Cleanup
 clean-all: ## Remove all generated files and containers

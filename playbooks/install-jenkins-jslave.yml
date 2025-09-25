@@ -1,0 +1,167 @@
+---
+- name: Install Jenkins on jslave.local
+  hosts: jslave_server
+  become: yes
+  gather_facts: yes
+
+  vars:
+    jenkins_port: 8080
+    jenkins_home: "/var/lib/jenkins"
+    jenkins_user: jenkins
+    jenkins_group: jenkins
+    jenkins_admin_username: "admin"
+    jenkins_admin_password: "admin123"
+
+  pre_tasks:
+    - name: Display Jenkins installation information
+      ansible.builtin.debug:
+        msg: |
+          🚀 Installing Jenkins on jslave.local
+          
+          📋 Configuration:
+          • Server: {{ ansible_hostname }} ({{ ansible_host }})
+          • Jenkins Port: {{ jenkins_port }}
+          • Jenkins Home: {{ jenkins_home }}
+          • Admin User: {{ jenkins_admin_username }}
+          • Java Version: OpenJDK 17
+          
+          🔧 Installation Steps:
+          1. Add Jenkins repository and GPG key
+          2. Install Jenkins package
+          3. Configure Jenkins service
+          4. Start and enable Jenkins
+          5. Configure firewall rules
+
+  tasks:
+    - name: Verify Java is installed
+      ansible.builtin.command: java -version
+      register: java_check
+      changed_when: false
+      failed_when: false
+
+    - name: Display Java version
+      ansible.builtin.debug:
+        msg: "✅ Java found: {{ java_check.stderr.split('\n')[0] if java_check.rc == 0 else 'Java not installed' }}"
+
+    - name: Fail if Java is not installed
+      ansible.builtin.fail:
+        msg: "Java is required for Jenkins. Please run install-dependencies-rocky-linux.yml first."
+      when: java_check.rc != 0
+
+    - name: Add Jenkins GPG key
+      ansible.builtin.rpm_key:
+        key: https://pkg.jenkins.io/redhat-stable/jenkins.io-2023.key
+        state: present
+
+    - name: Add Jenkins repository
+      ansible.builtin.yum_repository:
+        name: jenkins
+        description: Jenkins-stable
+        baseurl: https://pkg.jenkins.io/redhat-stable
+        gpgcheck: yes
+        gpgkey: https://pkg.jenkins.io/redhat-stable/jenkins.io-2023.key
+        enabled: yes
+
+    - name: Install Jenkins
+      ansible.builtin.dnf:
+        name: jenkins
+        state: present
+
+    - name: Create Jenkins home directory
+      ansible.builtin.file:
+        path: "{{ jenkins_home }}"
+        state: directory
+        owner: "{{ jenkins_user }}"
+        group: "{{ jenkins_group }}"
+        mode: '0755'
+
+    - name: Configure Jenkins HTTP port
+      ansible.builtin.lineinfile:
+        path: /etc/sysconfig/jenkins
+        regexp: '^JENKINS_PORT='
+        line: 'JENKINS_PORT="{{ jenkins_port }}"'
+        backup: yes
+      notify: restart jenkins
+
+    - name: Configure Jenkins listen address
+      ansible.builtin.lineinfile:
+        path: /etc/sysconfig/jenkins
+        regexp: '^JENKINS_LISTEN_ADDRESS='
+        line: 'JENKINS_LISTEN_ADDRESS="0.0.0.0"'
+        backup: yes
+      notify: restart jenkins
+
+    - name: Set JAVA_HOME for Jenkins
+      ansible.builtin.lineinfile:
+        path: /etc/sysconfig/jenkins
+        regexp: '^JAVA_HOME='
+        line: 'JAVA_HOME="/usr/lib/jvm/java-17-openjdk"'
+        backup: yes
+      notify: restart jenkins
+
+    - name: Configure Jenkins Java options
+      ansible.builtin.lineinfile:
+        path: /etc/sysconfig/jenkins
+        regexp: '^JENKINS_JAVA_OPTIONS='
+        line: 'JENKINS_JAVA_OPTIONS="-Djava.awt.headless=true -Xmx1024m -Djenkins.install.runSetupWizard=false"'
+        backup: yes
+      notify: restart jenkins
+
+    - name: Open firewall for Jenkins (if firewalld is running)
+      ansible.posix.firewalld:
+        port: "{{ jenkins_port }}/tcp"
+        permanent: yes
+        state: enabled
+        immediate: yes
+      ignore_errors: yes
+
+    - name: Start and enable Jenkins service
+      ansible.builtin.systemd:
+        name: jenkins
+        state: started
+        enabled: yes
+        daemon_reload: yes
+
+    - name: Wait for Jenkins to start
+      ansible.builtin.wait_for:
+        port: "{{ jenkins_port }}"
+        host: "{{ ansible_host }}"
+        delay: 30
+        timeout: 300
+
+    - name: Check if Jenkins is accessible
+      ansible.builtin.uri:
+        url: "http://{{ ansible_host }}:{{ jenkins_port }}"
+        status_code: [200, 403]
+        timeout: 30
+      register: jenkins_check
+      retries: 5
+      delay: 10
+      until: jenkins_check.status is defined
+
+    - name: Display Jenkins status
+      ansible.builtin.debug:
+        msg: |
+          ✅ Jenkins Installation Complete!
+          
+          📊 Service Status:
+          • Jenkins URL: http://{{ ansible_host }}:{{ jenkins_port }}
+          • Status: {{ 'Online ✅' if jenkins_check.status is defined else 'Starting...' }}
+          • Port: {{ jenkins_port }}
+          • Home: {{ jenkins_home }}
+          
+          🌐 Access Information:
+          • Direct Access: http://jslave.local:{{ jenkins_port }}
+          • Through Proxy: https://nginx.local (after proxy setup)
+          
+          📝 Next Steps:
+          • Configure nginx.local reverse proxy
+          • Access Jenkins through: https://nginx.local
+          • Complete Jenkins setup wizard if needed
+
+  handlers:
+    - name: restart jenkins
+      ansible.builtin.systemd:
+        name: jenkins
+        state: restarted
+        daemon_reload: yes

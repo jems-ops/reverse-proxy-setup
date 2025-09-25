@@ -1,0 +1,62 @@
+---
+# Task file for installing dependencies on Rocky Linux
+
+- name: Display Rocky Linux preparation information
+  ansible.builtin.debug:
+    msg: |
+      Installing Dependencies for Rocky Linux
+      Target: {{ ansible_hostname }}
+      OS: {{ ansible_distribution }} {{ ansible_distribution_version }}
+      Architecture: {{ ansible_architecture }}
+      Python: {{ ansible_python_version }}
+
+- name: Update package cache (Rocky Linux)
+  ansible.builtin.dnf:
+    update_cache: yes
+
+- name: Install EPEL repository
+  ansible.builtin.dnf:
+    name: epel-release
+    state: present
+
+- name: Install Python development packages and dependencies
+  ansible.builtin.dnf:
+    name:
+      - python3-pip
+      - python3-devel
+      - python3-cryptography
+      - openssl-devel
+      - libffi-devel
+      - rust
+      - cargo
+      - openssl
+      - curl
+      - wget
+      - tar
+      - unzip
+    state: present
+  register: package_install_result
+
+- name: Install cryptography library via pip (fallback if package failed)
+  ansible.builtin.pip:
+    name: cryptography>=3.3
+    state: present
+    executable: pip3
+  when: package_install_result is failed
+  ignore_errors: yes
+
+- name: Verify Python cryptography installation
+  ansible.builtin.command: python3 -c "import cryptography; print(cryptography.__version__)"
+  register: crypto_version_check
+  changed_when: false
+  failed_when: false
+
+- name: Display cryptography version
+  ansible.builtin.debug:
+    msg: "✅ Cryptography library version: {{ crypto_version_check.stdout }}"
+  when: crypto_version_check.rc == 0
+
+- name: Fail if cryptography is not available
+  ansible.builtin.fail:
+    msg: "❌ Failed to install Python cryptography library"
+  when: crypto_version_check.rc != 0

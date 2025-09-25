@@ -1,0 +1,73 @@
+---
+# nginx.local as reverse proxy for individual Jenkins servers
+# nginx.local (192.168.92.220) → Individual Jenkins proxying
+
+# Server identification
+proxy_domain: "nginx.local"
+proxy_server_name: "nginx.local"
+backend_service_name: "jenkins"
+
+# Individual Jenkins server configurations
+# Can be used for specific server deployments
+jenkins_servers:
+  jenkins_local:
+    host: "192.168.201.11"
+    port: 8080
+    domain: "jenkins.local"
+    description: "Jenkins Local Server"
+  jslave_local:
+    host: "192.168.92.221"
+    port: 8080
+    domain: "jslave.local"
+    description: "Jenkins Slave Server"
+
+# Primary backend (default to jenkins.local)
+backend_protocol: http
+backend_host: 192.168.201.11
+backend_port: 8080
+backend_url: "{{ backend_protocol }}://{{ backend_host }}:{{ backend_port }}"
+backend_path: "/"
+
+# Disable load balancing for individual server setup
+proxy_load_balancing: false
+
+# SSL Configuration
+proxy_ssl_enabled: true
+ssl_certificate_domain: "nginx.local"
+ssl_certificate_path: "/etc/nginx/ssl/nginx.local.crt"
+ssl_private_key_path: "/etc/nginx/ssl/nginx.local.key"
+proxy_ssl_certificate_path: "/etc/nginx/ssl/nginx.local.crt"
+proxy_ssl_private_key_path: "/etc/nginx/ssl/nginx.local.key"
+
+# SSL Certificate details (override defaults)
+ssl_certificate_organization: "Local Development Server"
+ssl_certificate_organizational_unit: "Dev Team"
+ssl_certificate_email: "admin@nginx.local"
+
+# Jenkins-specific proxy settings
+proxy_websocket_support: true
+proxy_http_redirect: true
+proxy_client_max_body_size: "100M"
+
+# Jenkins-specific headers for proper functionality
+proxy_backend_headers:
+  - { name: "Host", value: "$host" }
+  - { name: "X-Real-IP", value: "$remote_addr" }
+  - { name: "X-Forwarded-For", value: "$proxy_add_x_forwarded_for" }
+  - { name: "X-Forwarded-Proto", value: "$scheme" }
+  - { name: "X-Forwarded-Host", value: "$server_name" }
+  - { name: "X-Forwarded-Port", value: "$server_port" }
+
+# Jenkins-specific timeout settings
+proxy_connect_timeout: 90s
+proxy_send_timeout: 90s
+proxy_read_timeout: 90s
+
+# Logging (domain-specific paths)
+proxy_access_log: "/var/log/nginx/nginx.local.access.log"
+proxy_error_log: "/var/log/nginx/nginx.local.error.log"
+proxy_log_level: "info"
+
+# Environment-specific settings
+proxy_enable_firewall: false
+debug_mode: true

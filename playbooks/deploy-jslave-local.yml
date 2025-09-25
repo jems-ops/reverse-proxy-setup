@@ -1,0 +1,80 @@
+---
+- name: Deploy Jenkins to jslave.local (192.168.92.221)
+  hosts: jslave_local
+  become: yes
+  gather_facts: yes
+  
+  vars:
+    jenkins_target_server: "jslave.local"
+    
+  pre_tasks:
+    - name: Display deployment information
+      debug:
+        msg: |
+          Deploying Jenkins to {{ jenkins_target_server }}
+          Target host: {{ inventory_hostname }}
+          Jenkins port: {{ jenkins_port }}
+          Admin user: {{ jenkins_admin_username }}
+          
+  tasks:
+    - name: Detect operating system
+      set_fact:
+        is_rocky_linux: "{{ ansible_distribution == 'Rocky' or ansible_distribution == 'Rocky Linux' }}"
+        is_debian_based: "{{ ansible_distribution == 'Ubuntu' or ansible_distribution == 'Debian' }}"
+        
+    - name: Install dependencies for Rocky Linux
+      include_tasks: "../tasks/install-dependencies-rocky.yml"
+      when: is_rocky_linux
+      
+    - name: Install dependencies for Debian-based systems
+      include_tasks: "../tasks/install-dependencies-debian.yml"
+      when: is_debian_based
+      
+    - name: Install Java (Rocky Linux)
+      package:
+        name: java-11-openjdk-devel
+        state: present
+      when: is_rocky_linux
+      
+    - name: Install Java (Debian-based)
+      package:
+        name: openjdk-11-jdk
+        state: present
+      when: is_debian_based
+      
+    - name: Install Jenkins
+      include_role:
+        name: install-jenkins
+        
+    - name: Ensure Jenkins service is running
+      systemd:
+        name: jenkins
+        state: started
+        enabled: yes
+        
+    - name: Wait for Jenkins to start
+      wait_for:
+        port: "{{ jenkins_port }}"
+        host: "{{ inventory_hostname }}"
+        delay: 10
+        timeout: 300
+        
+    - name: Display access information
+      debug:
+        msg: |
+          Jenkins installed successfully on {{ jenkins_target_server }}!
+          Direct access: http://{{ inventory_hostname }}:{{ jenkins_port }}
+          Web interface: http://{{ jenkins_target_server }}:{{ jenkins_port }}
+          Admin user: {{ jenkins_admin_username }}
+          Admin password: {{ jenkins_admin_password }}
+          
+          Next steps:
+          1. Configure nginx.local to proxy to this Jenkins instance
+          2. Add {{ jenkins_target_server }} to your /etc/hosts file
+          3. Access via https://nginx.local (after proxy configuration)
+          
+  handlers:
+    - name: restart jenkins
+      systemd:
+        name: jenkins
+        state: restarted

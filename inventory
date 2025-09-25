@@ -14,13 +14,13 @@
 # VAGRANT ENVIRONMENT  
 # =============================================================================
 [vagrant_jenkins]
-192.168.201.11 ansible_host=192.168.201.11 server_name=node01
+192.168.201.11 ansible_host=192.168.201.11 server_name=node01 ansible_python_interpreter=/usr/bin/python3
 
 [vagrant_proxy] 
-192.168.201.12 ansible_host=192.168.201.12 server_name=node02
+192.168.201.12 ansible_host=192.168.201.12 server_name=node02 ansible_python_interpreter=/usr/bin/python3
 
 [vagrant_sonar]
-192.168.201.10 ansible_host=192.168.201.10 server_name=node03
+192.168.201.10 ansible_host=192.168.201.10 server_name=node03 ansible_python_interpreter=/usr/bin/python3
 
 # =============================================================================
 # PRODUCTION ENVIRONMENT (EXAMPLE - UPDATE WITH YOUR SERVERS)
@@ -42,6 +42,21 @@
 192.168.92.220 ansible_host=192.168.92.220 server_name=external-test ansible_python_interpreter=/usr/bin/python3
 
 # =============================================================================
+# NGINX.LOCAL DOMAIN SERVER
+# =============================================================================
+[nginx_local]
+192.168.92.220 ansible_host=192.168.92.220 server_name=nginx-local ansible_python_interpreter=/usr/bin/python3
+
+# =============================================================================
+# JENKINS SERVERS (Individual deployments)
+# =============================================================================
+[jenkins_local]
+192.168.201.11 ansible_host=192.168.201.11 server_name=jenkins-local ansible_python_interpreter=/usr/bin/python3
+
+[jslave_local]
+192.168.92.221 ansible_host=192.168.92.221 server_name=jslave-local ansible_python_interpreter=/usr/bin/python3
+
+# =============================================================================
 # LOGICAL GROUPS
 # =============================================================================
 [proxy_servers:children]
@@ -49,10 +64,13 @@ local
 vagrant_proxy
 production_proxy
 external_test
+nginx_local
 
 [jenkins_servers:children]
 vagrant_jenkins
 production_jenkins
+jenkins_local
+jslave_local
 
 [sonarqube_servers:children]
 vagrant_sonar
@@ -90,9 +108,9 @@ ansible_user=jimi
 
 # Vagrant environment variables
 [vagrant:vars]
-ansible_user={{ vault_vagrant_user }}
-ansible_ssh_pass={{ vault_vagrant_ssh_pass }}
-ansible_become_pass={{ vault_vagrant_become_pass }}
+ansible_user=vagrant
+ansible_ssh_pass=vagrant
+ansible_become_pass=vagrant
 ansible_ssh_common_args='-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
 
 # Production environment variables
@@ -104,3 +122,25 @@ ansible_ssh_common_args='-o StrictHostKeyChecking=no'
 [external_test:vars]
 ansible_user=root
 ansible_ssh_common_args='-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+
+# nginx.local domain server variables
+[nginx_local:vars]
+ansible_user=root
+ansible_ssh_common_args='-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+
+# Jenkins individual server variables
+[jenkins_local:vars]
+ansible_user=root
+ansible_ssh_common_args='-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+jenkins_port=8080
+jenkins_home=/var/lib/jenkins
+jenkins_admin_username=admin
+jenkins_admin_password=jenkins123
+
+[jslave_local:vars]
+ansible_user=root
+ansible_ssh_common_args='-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+jenkins_port=8080
+jenkins_home=/var/lib/jenkins
+jenkins_admin_username=admin
+jenkins_admin_password=jenkins123

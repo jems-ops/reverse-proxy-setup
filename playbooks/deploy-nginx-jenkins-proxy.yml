@@ -1,0 +1,136 @@
+---
+- name: Deploy nginx.local as Reverse Proxy for Jenkins
+  hosts: nginx_local
+  become: yes
+  gather_facts: yes
+
+  vars:
+    jenkins_backend_host: "192.168.201.12"
+    jenkins_backend_port: 8080
+    proxy_domain: "nginx.local"
+
+  pre_tasks:
+    - name: Display deployment information
+      ansible.builtin.debug:
+        msg: |
+          🚀 Deploying nginx.local as Jenkins Reverse Proxy
+          
+          📋 Configuration:
+          • Frontend: https://nginx.local ({{ ansible_host }})
+          • Backend: http://{{ jenkins_backend_host }}:{{ jenkins_backend_port }}
+          • SSL: Self-signed certificate
+          • WebSocket: Enabled for Jenkins
+          • Authentication: Proxied to Jenkins
+          
+          🔧 Setup Steps:
+          1. SSL Certificate Generation
+          2. Nginx Reverse Proxy Configuration
+          3. Jenkins-specific optimizations
+          4. Security headers configuration
+
+  roles:
+    - role: setup-ssl-selfsigned
+      vars:
+        ssl_certificate_domain: "{{ proxy_domain }}"
+        ssl_certificate_organization: "Local Development Server"
+        ssl_certificate_email: "admin@{{ proxy_domain }}"
+
+    - role: setup-reverse-proxy
+      vars:
+        proxy_domain: "{{ proxy_domain }}"
+        backend_service_name: jenkins
+        backend_host: "{{ jenkins_backend_host }}"
+        backend_port: "{{ jenkins_backend_port }}"
+        proxy_websocket_support: true
+        proxy_client_max_body_size: "100M"
+
+  post_tasks:
+    - name: Verify nginx configuration
+      ansible.builtin.command: nginx -t
+      register: nginx_config_test
+      changed_when: false
+
+    - name: Display nginx configuration status
+      ansible.builtin.debug:
+        msg: "✅ Nginx configuration is valid"
+      when: nginx_config_test.rc == 0
+
+    - name: Test backend connectivity (Jenkins check)
+      ansible.builtin.uri:
+        url: "http://{{ jenkins_backend_host }}:{{ jenkins_backend_port }}/login"
+        status_code: [200, 403, 503]
+        timeout: 10
+      register: jenkins_check
+      ignore_errors: yes
+
+    - name: Display backend status
+      ansible.builtin.debug:
+        msg: |
+          📊 Backend Status Check:
+          • Jenkins URL: http://{{ jenkins_backend_host }}:{{ jenkins_backend_port }}
+          • Status: {{ 'Online ✅' if jenkins_check.status is defined and jenkins_check.status in [200, 403] else 'Offline ❌' }}
+          {% if jenkins_check.status is defined %}
+          • HTTP Status: {{ jenkins_check.status }}
+          {% endif %}
+          
+          🌐 Access URLs:
+          • HTTP: http://{{ proxy_domain }} (→ redirects to HTTPS)
+          • HTTPS: https://{{ proxy_domain }}
+          
+          📝 Next Steps:
+          {% if jenkins_check.status is defined and jenkins_check.status in [200, 403] %}
+          • Access Jenkins through: https://{{ proxy_domain }}
+          • Jenkins UI will be available with SSL termination
+          • All Jenkins features (builds, plugins, etc.) will work
+          {% else %}
+          • Start Jenkins server: vagrant up (if using Vagrant)
+          • Or ensure Jenkins is running on {{ jenkins_backend_host }}:{{ jenkins_backend_port }}
+          • Then access: https://{{ proxy_domain }}
+          {% endif %}
+
+    - name: Create nginx status script
+      ansible.builtin.copy:
+        content: |
+          #!/bin/bash
+          echo "=== nginx.local → Jenkins Proxy Status ==="
+          echo ""
+          echo "🔧 Nginx Configuration:"
+          nginx -t && echo "✅ Configuration Valid" || echo "❌ Configuration Error"
+          echo ""
+          echo "🚀 Nginx Service:"
+          systemctl is-active nginx && echo "✅ Service Running" || echo "❌ Service Stopped"
+          echo ""
+          echo "📊 Backend Connectivity:"
+          timeout 5 curl -s -o /dev/null -w "HTTP Status: %{http_code}\n" http://{{ jenkins_backend_host }}:{{ jenkins_backend_port }}/login || echo "❌ Backend Unreachable"
+          echo ""
+          echo "🌐 Frontend URLs:"
+          echo "• HTTP:  http://{{ proxy_domain }}"
+          echo "• HTTPS: https://{{ proxy_domain }}"
+          echo ""
+          echo "📈 Recent Access Logs:"
+          tail -5 /var/log/nginx/nginx.local.access.log 2>/dev/null || echo "No access logs yet"
+        dest: /usr/local/bin/nginx-jenkins-status
+        mode: '0755'
+        owner: root
+        group: root
+
+    - name: Display completion summary
+      ansible.builtin.debug:
+        msg: |
+          🎉 nginx.local → Jenkins Proxy Deployment Complete!
+          
+          ✅ Components Configured:
+          • SSL Certificate: /etc/nginx/ssl/nginx.local.crt
+          • Nginx Config: /etc/nginx/conf.d/jenkins_*.conf
+          • Status Script: /usr/local/bin/nginx-jenkins-status
+          
+          🔍 Monitoring Commands:
+          • Check status: /usr/local/bin/nginx-jenkins-status
+          • View logs: tail -f /var/log/nginx/nginx.local.access.log
+          • Test config: nginx -t
+          
+          📞 Access Methods:
+          • Direct: https://nginx.local
+          • Curl test: curl -k -I https://nginx.local
+          
+          The reverse proxy is now ready to serve Jenkins through nginx.local!

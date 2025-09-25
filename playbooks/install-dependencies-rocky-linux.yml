@@ -1,0 +1,189 @@
+---
+- name: Install Dependencies for Rocky Linux (Jenkins + SSL/Reverse Proxy)
+  hosts: all
+  become: yes
+  gather_facts: yes
+
+  vars:
+    # Required packages for Rocky Linux (Jenkins + SSL/Reverse Proxy)
+    rocky_base_packages:
+      - python3-pip
+      - python3-devel
+      - python3-cryptography
+      - openssl-devel
+      - libffi-devel
+      - rust
+      - cargo
+      - openssl
+      - curl
+      - wget
+      - tar
+      - unzip
+      - git
+      - which
+      - fontconfig
+      - dejavu-sans-fonts
+
+    # Java packages for Jenkins
+    java_packages:
+      - java-17-openjdk
+      - java-17-openjdk-devel
+
+    # EPEL repository for additional packages
+    epel_package: epel-release
+
+  tasks:
+    - name: Display Rocky Linux preparation information
+      ansible.builtin.debug:
+        msg: |
+          🚀 Installing Dependencies for Rocky Linux
+          Target: {{ ansible_hostname }}
+          OS: {{ ansible_distribution }} {{ ansible_distribution_version }}
+          Architecture: {{ ansible_architecture }}
+          Python: {{ ansible_python_version }}
+          
+          📦 Package Categories:
+          • SSL/Crypto: OpenSSL, Python cryptography, development tools
+          • Java Runtime: OpenJDK 17 for Jenkins
+          • System Tools: Git, curl, wget, fonts
+          • Build Tools: Rust, cargo for compilation
+
+    - name: Verify this is Rocky Linux
+      ansible.builtin.fail:
+        msg: "This playbook is specifically for Rocky Linux systems"
+      when: ansible_distribution != "Rocky"
+
+    - name: Update package cache (Rocky Linux 9+)
+      ansible.builtin.dnf:
+        update_cache: yes
+      when: ansible_distribution_major_version|int >= 9
+
+    - name: Update package cache (Rocky Linux 8)
+      ansible.builtin.dnf:
+        update_cache: yes
+      when: ansible_distribution_major_version|int == 8
+
+    - name: Install EPEL repository
+      ansible.builtin.dnf:
+        name: "{{ epel_package }}"
+        state: present
+
+    - name: Install Java runtime for Jenkins
+      ansible.builtin.dnf:
+        name: "{{ java_packages }}"
+        state: present
+      register: java_install_result
+
+    - name: Install Python development packages and dependencies
+      ansible.builtin.dnf:
+        name: "{{ rocky_base_packages }}"
+        state: present
+      register: package_install_result
+
+    - name: Install cryptography library via pip (fallback if package failed)
+      ansible.builtin.pip:
+        name: cryptography>=3.3
+        state: present
+        executable: pip3
+      when: package_install_result is failed
+      ignore_errors: yes
+
+    - name: Set JAVA_HOME environment variable
+      ansible.builtin.lineinfile:
+        path: /etc/environment
+        line: 'JAVA_HOME="/usr/lib/jvm/java-17-openjdk"'
+        create: yes
+
+    - name: Verify Java installation
+      ansible.builtin.command: java -version
+      register: java_version
+      changed_when: false
+
+    - name: Display Java version
+      ansible.builtin.debug:
+        msg: "✅ Java version: {{ java_version.stderr.split('\n')[0] }}"
+
+    - name: Verify Python cryptography installation
+      ansible.builtin.command: python3 -c "import cryptography; print(cryptography.__version__)"
+      register: crypto_version_check
+      changed_when: false
+      failed_when: false
+
+    - name: Display cryptography version
+      ansible.builtin.debug:
+        msg: "✅ Cryptography library version: {{ crypto_version_check.stdout }}"
+      when: crypto_version_check.rc == 0
+
+    - name: Fail if cryptography is not available
+      ansible.builtin.fail:
+        msg: "❌ Failed to install Python cryptography library"
+      when: crypto_version_check.rc != 0
+
+    - name: Verify OpenSSL installation
+      ansible.builtin.command: openssl version
+      register: openssl_version
+      changed_when: false
+
+    - name: Display OpenSSL version
+      ansible.builtin.debug:
+        msg: "✅ OpenSSL version: {{ openssl_version.stdout }}"
+
+    - name: Check if SELinux is enabled
+      ansible.builtin.command: getenforce
+      register: selinux_status
+      changed_when: false
+      failed_when: false
+
+    - name: Display SELinux status
+      ansible.builtin.debug:
+        msg: "ℹ️  SELinux status: {{ selinux_status.stdout | default('Not available') }}"
+      when: selinux_status.rc == 0
+
+    - name: Create jenkins user (for Jenkins installation preparation)
+      ansible.builtin.user:
+        name: jenkins
+        system: yes
+        home: /var/lib/jenkins
+        shell: /bin/bash
+        comment: "Jenkins Automation Server"
+      ignore_errors: yes
+
+    - name: Ensure /var/lib/jenkins directory exists
+      ansible.builtin.file:
+        path: /var/lib/jenkins
+        state: directory
+        owner: jenkins
+        group: jenkins
+        mode: '0755'
+      ignore_errors: yes
+
+    - name: Display installation completion summary
+      ansible.builtin.debug:
+        msg: |
+          ✅ Rocky Linux Dependencies Installation Complete!
+          
+          📋 Installed Components:
+          • Java Runtime: {{ java_version.stderr.split('\n')[0] if java_version.stderr else 'OpenJDK 17' }}
+          • Python cryptography library: {{ crypto_version_check.stdout | default('latest') }}
+          • SSL/TLS libraries: OpenSSL, development headers
+          • Build tools: rust, cargo, git, development tools
+          • System utilities: curl, wget, tar, unzip, fonts
+          
+          🖥️  System Information:
+          • Hostname: {{ ansible_hostname }}
+          • OS: {{ ansible_distribution }} {{ ansible_distribution_version }}
+          • Architecture: {{ ansible_architecture }}
+          • Python: {{ ansible_python_version }}
+          • Java: {{ java_version.stderr.split('\n')[0] if java_version.stderr else 'OpenJDK 17' }}
+          • OpenSSL: {{ openssl_version.stdout }}
+          • SELinux: {{ selinux_status.stdout | default('N/A') }}
+          
+          🚀 Ready for:
+          • Jenkins installation and configuration
+          • SSL certificate generation
+          • Nginx reverse proxy setup
+          
+          📝 Next Steps:
+          • Install Jenkins: ansible-playbook install-jenkins.yml
+          • Configure SSL: ansible-playbook setup-ssl-selfsigned.yml
+          • Setup reverse proxy: ansible-playbook setup-reverse-proxy.yml
