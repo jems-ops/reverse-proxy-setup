@@ -36,12 +36,19 @@
 # sonar.company.com ansible_host=10.0.1.30
 
 # =============================================================================
+# EXTERNAL TEST SERVER
+# =============================================================================
+[external_test]
+192.168.92.220 ansible_host=192.168.92.220 server_name=external-test ansible_python_interpreter=/usr/bin/python3
+
+# =============================================================================
 # LOGICAL GROUPS
 # =============================================================================
 [proxy_servers:children]
 local
 vagrant_proxy
 production_proxy
+external_test
 
 [jenkins_servers:children]
 vagrant_jenkins
@@ -65,39 +72,35 @@ production_sonar
 # GROUP VARIABLES
 # =============================================================================
 
-# Local environment variables
-[local:vars]
-ansible_user=jimi
-ansible_become=yes
-ansible_become_method=sudo
-
-# Vagrant environment variables
-[vagrant:vars]
-ansible_user=vagrant
-ansible_ssh_pass=vagrant
-ansible_become=yes
-ansible_become_method=sudo
-ansible_become_pass=vagrant
-ansible_ssh_common_args='-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
-ansible_ssh_extra_args='-o StrictHostKeyChecking=no'
-
-# Production environment variables (update as needed)
-[production:vars]
-ansible_user=deploy
-ansible_become=yes
-ansible_become_method=sudo
-ansible_ssh_common_args='-o StrictHostKeyChecking=no'
+# =============================================================================
+# GROUP VARIABLES
+# =============================================================================
 
 # Common variables for all hosts
 [all:vars]
-# Python interpreter
 ansible_python_interpreter=/usr/bin/python3
-
-# Connection settings
+ansible_become=yes
+ansible_become_method=sudo
 ansible_ssh_pipelining=True
 ansible_ssh_timeout=30
 
-# Gathering settings
-gather_timeout=30
-fact_caching=memory
-fact_caching_timeout=3600
+# Local environment variables
+[local:vars]
+ansible_user=jimi
+
+# Vagrant environment variables
+[vagrant:vars]
+ansible_user={{ vault_vagrant_user }}
+ansible_ssh_pass={{ vault_vagrant_ssh_pass }}
+ansible_become_pass={{ vault_vagrant_become_pass }}
+ansible_ssh_common_args='-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+
+# Production environment variables
+[production:vars]
+ansible_user=deploy
+ansible_ssh_common_args='-o StrictHostKeyChecking=no'
+
+# External test server variables
+[external_test:vars]
+ansible_user=root
+ansible_ssh_common_args='-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'

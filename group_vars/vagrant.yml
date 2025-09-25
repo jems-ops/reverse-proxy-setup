@@ -13,27 +13,17 @@ nginx_reverse_proxy_listen_port_http: 80
 nginx_reverse_proxy_listen_port_https: 443
 
 # Jenkins Configuration for Vagrant
-jenkins_port: 8080
-jenkins_home: "/var/lib/jenkins"
 jenkins_admin_username: "admin"
 jenkins_admin_password: "jenkins123"
-jenkins_java_options: "-Djava.awt.headless=true -Xmx1024m"
 
 # SonarQube Configuration for Vagrant
-sonarqube_port: 9000
 sonarqube_domain: "sonar.local"
 sonarqube_backend_url: "http://192.168.201.10"
-sonarqube_backend_port: 9000
 
 # SSL Configuration for Vagrant
 use_letsencrypt: false
 generate_self_signed: true
-ssl_country: "US"
-ssl_state: "California"
-ssl_city: "San Francisco"
 ssl_organization: "Vagrant Test"
-ssl_organizational_unit: "IT Department"
-ssl_key_size: 2048
 
 # Network Configuration for Vagrant
 allowed_ips:
@@ -42,15 +32,10 @@ allowed_ips:
   - "172.16.0.0/12"
 
 # Security Settings for Vagrant (development)
-enable_firewall: false
 ssh_port: 22
-fail2ban_enabled: false
 nginx_reverse_proxy_security_headers_enabled: true
 
-# Performance Settings for Vagrant
-nginx_worker_processes: "auto"
-nginx_worker_connections: 1024
-nginx_keepalive_timeout: 65
+# Performance Settings for Vagrant  
 nginx_reverse_proxy_client_max_body_size: "100M"
 
 # Development Settings for Vagrant

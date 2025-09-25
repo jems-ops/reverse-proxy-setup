@@ -1,0 +1,28 @@
+---
+# External test server variables for 192.168.92.220
+
+# Server identification
+proxy_domain: "192.168.92.220"
+proxy_server_name: "192.168.92.220"
+backend_service_name: "external-backend"
+
+# SSL Configuration
+proxy_ssl_enabled: true
+ssl_certificate_domain: "192.168.92.220"
+ssl_certificate_path: "/etc/nginx/ssl/192.168.92.220.crt"
+ssl_private_key_path: "/etc/nginx/ssl/192.168.92.220.key"
+proxy_ssl_certificate_path: "/etc/nginx/ssl/192.168.92.220.crt"
+proxy_ssl_private_key_path: "/etc/nginx/ssl/192.168.92.220.key"
+
+# SSL Certificate details (override defaults)
+ssl_certificate_organization: "External Test Server"
+ssl_certificate_organizational_unit: "IT Testing"
+ssl_certificate_email: "admin@192.168.92.220"
+
+# Logging (IP-specific paths)
+proxy_access_log: "/var/log/nginx/192.168.92.220.access.log"
+proxy_error_log: "/var/log/nginx/192.168.92.220.error.log"
+
+# Environment-specific settings
+proxy_client_max_body_size: "100M"
+proxy_enable_firewall: false
